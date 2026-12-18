@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EVA object manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tags", "source_dataset", "source_name", "license"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "tags": { "$ref": "#/$defs/textList" },
+    "source_dataset": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+    "source_name": { "$ref": "#/$defs/nullableText" },
+    "license": { "$ref": "#/$defs/nullableText" },
+    "load_type": {
+      "enum": ["rigid", "articulation", "deformable", "rod"], "default": "rigid", "x-runtime": true
+    },
+    "scale": {
+      "description": "A uniform factor, or three positive factors along X, Y and Z.",
+      "oneOf": [
+        { "$ref": "#/$defs/positive" },
+        { "type": "array", "items": { "$ref": "#/$defs/positive" }, "minItems": 3, "maxItems": 3 }
+      ],
+      "default": null,
+      "x-runtime": true
+    },
+    "mass": {
+      "description": "Total mass override in kilograms.",
+      "$ref": "#/$defs/positive", "default": null, "x-runtime": true
+    },
+    "disable_gravity": { "type": "boolean", "default": null, "x-runtime": true },
+    "linear_damping": { "$ref": "#/$defs/nonnegative", "default": null, "x-runtime": true },
+    "angular_damping": { "$ref": "#/$defs/nonnegative", "default": null, "x-runtime": true },
+    "joint_pos": {
+      "description": "Joint name and position pairs in radians or meters.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [{ "$ref": "#/$defs/text" }, { "type": "number" }],
+        "minItems": 2,
+        "items": false
+      },
+      "default": [],
+      "x-runtime": true
+    },
+    "joint_properties": {
+      "type": "array", "items": { "$ref": "#/$defs/jointProperties" }, "default": [], "x-runtime": true
+    },
+    "studio_invisible_prims": { "$ref": "#/$defs/textList", "default": [], "x-runtime": true },
+    "materials": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "parameters"],
+        "properties": {
+          "kind": { "enum": ["membrane", "foam", "fabric_slab", "particles", "rod"] },
+          "parameters": { "type": "object" }
+        }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "oneOf": [{ "required": ["script"] }, { "required": ["template_asset"] }],
+      "properties": {
+        "script": { "const": "behavior.py" },
+        "template_asset": { "type": "string", "minLength": 1 },
+        "params": { "type": "object" },
+        "probe": { "type": "object", "required": ["scene"], "properties": { "scene": { "type": "object" } } }
+      }
+    },
+    "verification_cloth_iterations": {
+      "description": "VBD iteration count for standalone asset verification.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "verification_joint_sequence": {
+      "description": "A bounded physical path for coupled joint travel during asset ingestion.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["covers", "start"],
+      "properties": {
+        "covers": { "$ref": "#/$defs/textList" },
+        "start": { "type": "array", "minItems": 1, "items": { "type": "object" } }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "example": { "$ref": "#/$defs/text" },
+        "rod": { "type": "object" }
+      }
+    },
+    "finger_collision": { "type": "boolean", "default": true },
+    "object_role": {
+      "enum": ["operational", "scene_structure", "visual_only", "collision_proxy"], "default": "operational"
+    },
+    "size_class": { "const": "large" },
+    "density_class": { "const": "hollow" },
+    "editorial_status": { "$ref": "#/$defs/text" },
+    "variant_ordinal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stem", "number"],
+      "properties": { "stem": { "$ref": "#/$defs/id" }, "number": { "type": "integer", "minimum": 0 } }
+    },
+    "measured": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bounds_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": { "min": { "$ref": "#/$defs/vector" }, "max": { "$ref": "#/$defs/vector" } }
+        },
+        "mass_kg": { "type": ["number", "null"], "minimum": 0 },
+        "mass_source": { "$ref": "#/$defs/nullableText" },
+        "joints": { "type": "array", "items": { "$ref": "#/$defs/measuredJoint" } },
+        "physics_verified": { "type": "boolean" },
+        "issues": { "$ref": "#/$defs/textList" }
+      }
+    }
+  },
+  "dependentSchemas": {
+    "verification_cloth_iterations": {
+      "required": ["load_type"],
+      "properties": { "load_type": { "const": "deformable" } }
+    },
+    "verification_joint_sequence": {
+      "required": ["load_type"],
+      "properties": { "load_type": { "const": "articulation" } }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "nullableText": { "type": ["string", "null"], "minLength": 1 },
+    "textList": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$" },
+    "vector": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "nonnegative": { "type": "number", "minimum": 0 },
+    "jointProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "joint_names"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "joint_names": {
+          "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" }
+        },
+        "static_friction": { "$ref": "#/$defs/nonnegative", "default": 0.1 },
+        "dynamic_friction": { "$ref": "#/$defs/nonnegative", "default": 0.1 },
+        "viscous_friction": { "$ref": "#/$defs/nonnegative", "default": 0.1 },
+        "stiffness": { "$ref": "#/$defs/nonnegative", "default": 0 },
+        "damping": { "$ref": "#/$defs/nonnegative", "default": 0 },
+        "effort_limit_sim": { "type": ["number", "null"], "exclusiveMinimum": 0, "default": null },
+        "target_position": { "type": "number", "default": 0 }
+      }
+    },
+    "measuredJoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "type": { "$ref": "#/$defs/text" },
+        "axis": { "$ref": "#/$defs/nullableText" },
+        "lower_limit": { "type": ["number", "null"] },
+        "upper_limit": { "type": ["number", "null"] },
+        "limit_unit": { "enum": ["radians", "m", null] },
+        "enabled": { "type": "boolean" },
+        "moving": { "type": "boolean" }
+      }
+    }
+  }
+}

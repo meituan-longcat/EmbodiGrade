@@ -1,0 +1,70 @@
+task:
+  assembly: Join parts or build a structure that remains assembled.
+  storage: Put items away, organize a space, or prepare items for storage.
+  cleaning: Remove dirt, marks, waste, or loose debris.
+  cooking: Prepare ingredients, cook food, or brew a beverage.
+  serving: Portion or deliver food or drink for consumption.
+  table_setting: Arrange a place setting or prepare a table for guests.
+  sorting: Separate, match, or order items by a specified attribute.
+  maintenance: Replenish a consumable or keep an item or fixture ready for use.
+  packing: Pack contents or prepare parcels for shipping or moving.
+  transfer: Retrieve or reposition items without an additional job objective.
+  operation: Set the state of a device or fixture as the primary goal.
+  play: Complete a game, puzzle, or musical activity.
+  sampling: Prepare, dose, or examine samples with laboratory equipment.
+action:
+  pick_place: Lift or relocate an object, including a distinct placement after another action.
+  stack: Build a pile or tower by placing items on or inside one another.
+  insert: Fit an item into a matching slot, socket, pocket, or holder.
+  open: Open a door, drawer, lid, or valve to provide access or flow.
+  close: Close a door, drawer, lid, or valve to block access or flow.
+  pour: Tip a source vessel to transfer its contents by gravity.
+  press: Depress, tap, or strike a control or key to actuate it.
+  push_pull: Push, pull, or sweep an item along a surface, or pull a control such as a cord.
+  slide: Translate an item along a track or other guided linear path.
+  handover: Transfer an item from one gripper to the other.
+  fold: Bend a flexible item so one part lies over another.
+  hang: Suspend an item from a hook, peg, or rail.
+  wipe: Rub a surface to remove marks or residue.
+  flip: Turn an item over so the opposite face is exposed.
+  turn: Rotate a control, threaded part, or keyed mechanism about its working axis.
+  cut: Separate material with a blade.
+  scoop: Gather or lift material in a scoop, spoon, or similar utensil for transfer.
+  dispense: Deliver liquid from a flow control or dosing device.
+  tie: Interlace loose ends to form a knot.
+  roll: Flatten material with a rolling tool.
+object:
+  tableware: Cups, plates, bowls, serving trays, and eating utensils.
+  cookware: Pans, cooking pots, cutting boards, and utensils used in food preparation.
+  container: Reusable baskets, bins, trays, cases, and freestanding holders for storage.
+  packaging: Cartons, parcels, mailers, and other packaging handled as objects.
+  food: Produce, snacks, ingredients, and prepared food, including pet food.
+  drink: Beverages handled as contents or in their labeled or filled vessels.
+  tool: Hand tools, power tools, and other workshop or craft implements.
+  hardware: Fasteners, keys, mechanical fittings, and stock materials.
+  stationery: Writing and art supplies, paper, books, folders, and desk accessories.
+  textile: Clothing, towels, household linens, and soft furnishings.
+  wearable: Footwear and personal or pet accessories worn on the body.
+  toy: Toys, puzzle pieces, game equipment, and play instruments.
+  appliance: Powered household equipment, including kitchen appliances and lamps.
+  furniture: Furniture, built-in storage, architectural fixtures, and associated parts.
+  cleaning: Cleaning supplies, sanitation accessories, and cleaning implements.
+  electronics: Electronic devices, their accessories, and electrical components.
+  labware: Laboratory vessels, instruments, and equipment for handling samples.
+  money: Coins and objects specifically used to collect them.
+scene:
+  kitchen: A space equipped for food preparation, cooking, or kitchen storage.
+  dining_room: A dining space or a cafe, bar, or restaurant service area.
+  living_room: A domestic sitting room or shared household lounge.
+  bedroom: A sleeping area or an adjoining dressing area.
+  bathroom: A washroom, toilet, or room for bathroom supplies.
+  office: A study, workstation, office suite, or meeting room.
+  workshop: A garage, repair room, or workbench area.
+  lab: A laboratory or clinical space used to handle or examine samples.
+  store: A retail aisle, shop, or checkout area.
+  warehouse: A logistics area with packing stations, shelving, or conveyors.
+  entryway: An entrance hall, reception, or drop zone for items brought in from outside.
+  recreation_room: An area set aside for toys, games, or indoor recreation.
+  laundry_room: A space used for laundry and associated household storage.
+  pet_room: A dedicated indoor space for pet feeding and supplies.
+  patio: An outdoor or covered garden area used for meals or household activities.

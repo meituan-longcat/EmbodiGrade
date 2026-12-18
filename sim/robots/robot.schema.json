@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EVA robot manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "source_dataset", "source_name", "license", "source", "base", "parts",
+               "default_qpos", "cameras", "planner"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:[_-][a-z0-9]+)*$" },
+    "source_dataset": { "$ref": "#/$defs/nullableText" },
+    "source_name": { "$ref": "#/$defs/nullableText" },
+    "license": { "$ref": "#/$defs/nullableText" },
+    "source": { "$ref": "#/$defs/text" },
+    "visual_usd": { "$ref": "#/$defs/text" },
+    "base": { "$ref": "#/$defs/base" },
+    "wheels": { "$ref": "#/$defs/wheels" },
+    "arm_mounts": { "type": "array", "items": { "$ref": "#/$defs/mount" } },
+    "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+    "default_qpos": { "$ref": "#/$defs/numbers" },
+    "gravcomp": { "$ref": "#/$defs/gravityCompensation" },
+    "contact": { "$ref": "#/$defs/contact" },
+    "planner": { "$ref": "#/$defs/planner" },
+    "controller": { "$ref": "#/$defs/controller" },
+    "cameras": { "type": "array", "items": { "$ref": "#/$defs/camera" } },
+    "measured": { "$ref": "#/$defs/measurements" }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "nullableText": { "type": ["string", "null"], "minLength": 1 },
+    "names": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "numbers": { "type": "array", "items": { "type": "number" } },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "nonnegative": { "type": "number", "minimum": 0 },
+    "gravityCompensation": { "type": ["boolean", "number"] },
+    "pair": { "$ref": "#/$defs/numbers", "minItems": 2, "maxItems": 2 },
+    "pose": {
+      "description": "Position in metres followed by the orientation quaternion.",
+      "$ref": "#/$defs/numbers", "minItems": 7, "maxItems": 7
+    },
+    "resolution": {
+      "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 }
+    },
+    "baseKind": { "enum": ["fixed", "mobile"] },
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/baseKind" },
+        "pose": { "$ref": "#/$defs/pose" },
+        "max_vel": { "$ref": "#/$defs/numbers", "minItems": 3, "maxItems": 3 },
+        "max_acceleration": {
+          "description": "Measured base acceleration limit for planar translation (m/s²) and rotation (rad/s²).",
+          "$ref": "#/$defs/positive"
+        }
+      },
+      "if": { "properties": { "kind": { "const": "mobile" } } },
+      "then": { "required": ["max_acceleration"] }
+    },
+    "wheels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "steer": { "$ref": "#/$defs/names" },
+        "drive": { "$ref": "#/$defs/names" }
+      }
+    },
+    "mount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "pose"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "pose": { "$ref": "#/$defs/pose" }
+      }
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "kind": { "enum": ["arm", "base", "gripper", "joints"] },
+        "joints": { "$ref": "#/$defs/names" },
+        "mount": { "$ref": "#/$defs/text" },
+        "eef": { "$ref": "#/$defs/text" },
+        "finger_links": { "$ref": "#/$defs/names" },
+        "fingers_down": { "$ref": "#/$defs/numbers", "minItems": 4, "maxItems": 4 },
+        "closed": { "$ref": "#/$defs/numbers" },
+        "open": { "$ref": "#/$defs/numbers" },
+        "kp": { "$ref": "#/$defs/numbers" },
+        "kd": { "$ref": "#/$defs/numbers" },
+        "effort_limit": { "$ref": "#/$defs/numbers" },
+        "velocity_limit": { "$ref": "#/$defs/numbers" },
+        "armature": { "$ref": "#/$defs/nonnegative" },
+        "gravcomp": { "$ref": "#/$defs/gravityCompensation" },
+        "cover_radius": { "$ref": "#/$defs/positive" },
+        "ik_posture": { "$ref": "#/$defs/ikPosture" }
+      }
+    },
+    "postureBound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["coeffs", "weight"],
+      "anyOf": [{ "required": ["min"] }, { "required": ["max"] }],
+      "properties": {
+        "coeffs": { "$ref": "#/$defs/numbers", "minItems": 1 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "weight": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "ikPosture": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": { "weight": ["qpos"] },
+      "properties": {
+        "qpos": { "$ref": "#/$defs/numbers", "minItems": 1 },
+        "weight": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonnegative" } },
+        "bounds": { "type": "array", "items": { "$ref": "#/$defs/postureBound" } },
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/numbers", "minItems": 1 } },
+        "continuity_weight": { "$ref": "#/$defs/nonnegative" }
+      }
+    },
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dynamic_friction": { "$ref": "#/$defs/nonnegative" },
+        "enabled_self_collisions": { "type": "boolean" }
+      }
+    },
+    "planner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_acceleration", "max_jerk", "sphere_density", "sphere_buffer"],
+      "properties": {
+        "max_acceleration": { "$ref": "#/$defs/positive" },
+        "max_jerk": { "$ref": "#/$defs/positive" },
+        "contact_speed_fraction": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "sphere_density": { "$ref": "#/$defs/positive" },
+        "sphere_buffer": { "$ref": "#/$defs/nonnegative" },
+        "self_collision_ignore": {
+          "type": "array", "items": { "$ref": "#/$defs/names", "minItems": 2, "maxItems": 2 }
+        }
+      }
+    },
+    "controller": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["joint_pd", "whole_body", "arm_reference"] },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "response_hz": { "$ref": "#/$defs/positive" },
+            "damping_ratio": { "$ref": "#/$defs/positive" },
+            "max_acceleration": { "$ref": "#/$defs/positive" },
+            "max_jerk": { "$ref": "#/$defs/positive" },
+            "base_jerk": { "$ref": "#/$defs/positive" },
+            "preserve_drive_gains": { "$ref": "#/$defs/names" }
+          }
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "link", "offset", "hfov"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "link": { "$ref": "#/$defs/text" },
+        "mount": { "$ref": "#/$defs/text" },
+        "offset": { "$ref": "#/$defs/pose" },
+        "hfov": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180 },
+        "focal_length": { "$ref": "#/$defs/positive" },
+        "horizontal_aperture": { "$ref": "#/$defs/positive" },
+        "clipping_range": { "$ref": "#/$defs/pair" },
+        "resolution": { "$ref": "#/$defs/resolution" },
+        "blur": { "$ref": "#/$defs/nonnegative" },
+        "noise_std": { "$ref": "#/$defs/nonnegative" }
+      }
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base", "arms", "grippers", "cameras", "evidence"],
+      "properties": {
+        "base": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "footprint_radius_m", "height_m"],
+          "properties": {
+            "kind": { "$ref": "#/$defs/baseKind" },
+            "footprint_radius_m": { "$ref": "#/$defs/positive" },
+            "height_m": { "$ref": "#/$defs/positive" }
+          }
+        },
+        "arms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "dof", "reach"],
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "dof": { "type": "integer", "minimum": 1 },
+              "reach": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["surface_z_m", "min", "max"],
+                "properties": {
+                  "surface_z_m": { "type": "number" },
+                  "min": { "$ref": "#/$defs/pair" },
+                  "max": { "$ref": "#/$defs/pair" }
+                }
+              }
+            }
+          }
+        },
+        "grippers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "kind", "max_opening_m", "max_force_n"],
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "kind": { "enum": ["parallel", "dexterous"] },
+              "max_opening_m": { "$ref": "#/$defs/positive" },
+              "max_force_n": { "$ref": "#/$defs/positive" }
+            }
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "mount", "hfov_deg", "resolution"],
+            "properties": {
+              "name": { "$ref": "#/$defs/text" },
+              "mount": { "$ref": "#/$defs/text" },
+              "hfov_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180 },
+              "resolution": { "$ref": "#/$defs/resolution" }
+            }
+          }
+        },
+        "evidence": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

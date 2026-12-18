@@ -1,0 +1,76 @@
+[project]
+name = "sim"
+version = "0.1.0"
+description = "EmbodiGrade Zero-Shot manipulation benchmark with Newton physics and OVRTX rendering."
+license = "MIT"
+license-files = [
+    "LICENSE",
+    "sim/objects/materials/NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSES/**/*",
+]
+requires-python = "==3.12.*"
+dependencies = [
+    "newton[sim,importers,rtx]==1.8.0",
+    "numpy==2.5.4",
+    "shapely==2.2.0",
+    "topoly==1.1.0",
+    "ruckig==0.12.2",
+    "manifold3d==3.5.4",
+    "meshoptimizer==0.2.30a0",
+    "pyyaml==6.0.3",
+    "av==19.0.2",
+    "msgpack==1.2.4",
+    "gymnasium==1.4.0",
+    "jsonschema==4.26.0",
+    "websockets==16.1.1",
+    "mcp==1.30.0",
+    "anyio==4.16.0",
+    "pyarrow==26.0.1",
+    "pillow==13.0.0",
+    "ray==2.60.0",
+    "viser==1.1.1",
+    "torch==2.11.0",
+    "newton-neural @ git+https://github.com/newton-physics/newton-neural.git@64911417bcb9b3fcd5105087c52ba47da4ac3733",
+    "nvidia-curobo[cu13] @ git+https://github.com/NVlabs/curobo.git@42498cf4e7d0d6fbd4ef9fbcec1243c00c888a83",
+]
+
+[dependency-groups]
+dev = ["ruff==0.17.4"]
+agent = [
+    "aiohttp==3.14.5",
+    "claude-agent-sdk==0.2.187",
+    "deepseek-harness-sdk==0.2.2rc2",
+    "google-antigravity==0.1.24",
+    "openai-codex==0.171.0",
+    "packaging==26.3",
+]
+
+[tool.uv]
+# install.sh runs a plain `uv sync`; evaluation harnesses need the agent SDKs in the shared .venv.
+default-groups = ["dev", "agent"]
+
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["sim*", "bench", "bench.core*"]
+exclude = ["bench.suites", "bench.suites.*"]
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.package-data]
+sim = ["objects/object.schema.json", "robots/robot.schema.json"]
+bench = ["core/tags.yaml", "core/behavior.sha256"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "PLC0415"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["bench", "sim", "tools"]

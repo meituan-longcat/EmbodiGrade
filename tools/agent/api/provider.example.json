@@ -1,0 +1,11 @@
+{
+  "auth": "bearer",
+  "key": "YOUR_API_KEY",
+  "models": {
+    "your-model-id": {
+      "responses": {
+        "endpoint": "https://api.openai.com/v1/responses"
+      }
+    }
+  }
+}
