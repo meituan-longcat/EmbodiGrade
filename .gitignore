@@ -1,0 +1,13 @@
+# Static assets are stored in Cloudflare R2.
+/assets/
+*.mp4
+*.webm
+*.mov
+*.m4v
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.svg
+*.woff2
+.DS_Store

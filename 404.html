@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f9">
+  <title>Page Not Found · EmbodiGrade</title>
+  <link rel="icon" href="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/mark.svg?v=541" type="image/svg+xml">
+  <link rel="stylesheet" href="css/common.css?v=683">
+  <script>
+    (function () {
+      var routes = {
+        leaderboard: "leaderboard.html",
+        guide: "guide.html",
+        docs: "guide.html",
+        submit: "submit.html",
+        eval: "submit.html",
+        protocol: "protocol.html",
+        contact: "contact.html",
+        community: "contact.html"
+      };
+      var parts = location.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+      var last = (parts[parts.length - 1] || "").toLowerCase();
+      if (routes[last]) {
+        var base = location.pathname.replace(/\/[^/]*$/, "/");
+        location.replace(base + routes[last] + location.search + location.hash);
+      }
+    })();
+  </script>
+  <style>
+    .nf-wrap {
+      width: min(680px, 92%);
+      margin: 72px auto 88px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 22px;
+      padding: 36px 38px;
+    }
+    .nf-eyebrow {
+      display: inline-block;
+      font: 600 0.7rem/1 var(--mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #64748b;
+      margin-bottom: 10px;
+    }
+    .nf-wrap h1 {
+      font-family: var(--sans);
+      font-size: clamp(1.85rem, 3.6vw, 2.35rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: #0f141a;
+      line-height: 1.1;
+    }
+    .nf-wrap p {
+      margin-top: 10px;
+      font-size: 0.95rem;
+      color: #444e5b;
+      line-height: 1.6;
+    }
+    .nf-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .nf-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 620;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      color: #0f141a;
+      background: #ffffff;
+    }
+    .nf-btn.primary {
+      background: #0f141a;
+      border-color: #0f141a;
+      color: #ffffff;
+    }
+    .nf-btn:hover {
+      border-color: rgba(15, 23, 42, 0.36);
+    }
+    .nf-btn.primary:hover {
+      background: #232c38;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body id="top">
+  <main>
+    <div class="nf-wrap">
+      <span class="nf-eyebrow">404 · Not Found</span>
+      <h1>Page not found</h1>
+      <p>The requested route does not exist on EmbodiGrade. Return to the benchmark overview or jump directly to one of the main pages below.</p>
+      <div class="nf-actions">
+        <a href="index.html" class="nf-btn primary">Overview →</a>
+        <a href="leaderboard.html" class="nf-btn">Leaderboard</a>
+        <a href="guide.html" class="nf-btn">Get Started</a>
+        <a href="submit.html" class="nf-btn">Submit</a>
+        <a href="contact.html" class="nf-btn">Contact</a>
+        <a href="https://github.com/meituan-longcat/EmbodiGrade" target="_blank" rel="noopener noreferrer" class="nf-btn">Code</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

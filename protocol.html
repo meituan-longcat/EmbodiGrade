@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="en" data-protocol-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="EmbodiGrade Evaluation &amp; Anti-Gaming Protocol: verification lifecycle, track specifications, model taxonomy, anti-rollout-feedback rules, open-source artifact policy, and Agent Track boundaries.">
+  <title>Evaluation Protocol · EmbodiGrade</title>
+  <link rel="icon" href="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/mark.svg?v=541" type="image/svg+xml">
+  <link rel="preload" as="font" href="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/fonts/sourceserif4.woff2" type="font/woff2" crossorigin>
+  <script>
+    (function () {
+      var lang = new URLSearchParams(location.search).get("lang");
+      var resolved = lang === "zh" ? "zh" : "en";
+      document.documentElement.dataset.protocolLang = resolved;
+      document.documentElement.lang = resolved === "zh" ? "zh-CN" : "en";
+    })();
+  </script>
+  <link rel="stylesheet" href="css/common.css?v=683">
+  <link rel="stylesheet" href="css/protocol.css">
+  <script defer src="js/common.js"></script>
+  <script defer src="js/protocol.js"></script>
+</head>
+<body id="top" class="page-protocol">
+  <a class="skip" href="#overview"><span class="lang-en">Skip to protocol</span><span class="lang-zh">跳至协议正文</span></a>
+  <header>
+    <nav class="brand-nav" aria-label="Primary">
+      <a href="index.html" class="logo brand-pair" aria-label="LongCat · EmbodiGrade home">
+        <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/longcat-logo-full.png" alt="LongCat" width="121" height="32">
+        <span class="brand-project">
+          <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/embodigrade-mark.svg?v=626" alt="" width="25" height="25">
+          <span>EmbodiGrade</span>
+        </span>
+      </a>
+      <div id="links">
+        <a href="index.html">Overview</a>
+        <a href="leaderboard.html">Leaderboard</a>
+        <a href="guide.html">Get Started</a>
+        <a href="submit.html">Submit</a>
+        <a href="contact.html">Contact</a>
+        <a class="nav-code" href="https://github.com/meituan-longcat/EmbodiGrade" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Code</span></a>
+      </div>
+      <button id="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="protocol-context-bar" aria-label="Protocol navigation">
+      <div class="protocol-back-links">
+        <a href="submit.html" class="protocol-back-link"><span class="lang-en">← Submit a Model</span><span class="lang-zh">← 提交模型</span></a>
+        <a href="leaderboard.html" class="protocol-back-link"><span class="lang-en">← Leaderboard</span><span class="lang-zh">← 榜单</span></a>
+      </div>
+      <div class="protocol-context-right">
+        <span class="protocol-version-badge"><span class="lang-en">Protocol v1.0</span><span class="lang-zh">协议 v1.0</span></span>
+        <div class="lang-switch" role="group" aria-label="Language switch">
+          <button type="button" class="lang-btn" data-set-lang="en" aria-pressed="true">English</button>
+          <button type="button" class="lang-btn" data-set-lang="zh" aria-pressed="false">中文</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-hero">
+      <span class="eyebrow"><span class="lang-en">Evaluation Integrity &amp; Anti-Gaming</span><span class="lang-zh">评测公正性与反作弊规范</span></span>
+      <h1><span class="lang-en">Evaluation Protocol</span><span class="lang-zh">评测与反作弊协议</span></h1>
+      <p class="page-lead">
+        <span class="lang-en">Standardized governance, classification rules, anti-gaming safeguards, and artifact release requirements for all official EmbodiGrade leaderboard evaluations across simulation tracks.</span>
+        <span class="lang-zh">本协议规定了 EmbodiGrade 所有官方仿真榜单评测的统一治理标准、模型分类规则、反作弊红线与开源产物发布要求。</span>
+      </p>
+      <div class="protocol-meta-row">
+        <span><strong class="lang-en">Version:</strong><strong class="lang-zh">版本：</strong> v1.0</span>
+        <span><strong class="lang-en">Applies to:</strong><strong class="lang-zh">适用赛道：</strong> <span class="lang-en">Zero-shot · Few-shot · ICL</span><span class="lang-zh">Zero-shot · Few-shot · ICL</span></span>
+        <span><strong class="lang-en">Categories:</strong><strong class="lang-zh">模型类别：</strong> Agent, VLA, WAM, LLM, VLM, IL</span>
+      </div>
+      <p class="lang-prevail-note">
+        <span class="lang-en">In the event of any discrepancy between translations, the English version prevails.</span>
+        <span class="lang-zh">如中英文版本存在任何歧义，以英文版本为准。</span>
+      </p>
+    </div>
+
+    <details class="mobile-toc" id="mobile-toc">
+      <summary>
+        <span class="mobile-toc-label">
+          <span class="lang-en">On this page</span><span class="lang-zh">本页目录</span>
+          <span aria-hidden="true">·</span>
+          <span class="mobile-toc-current" id="mobile-toc-current">Overview</span>
+        </span>
+        <svg class="mobile-toc-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5L10 12.5L15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="mobile-toc-body">
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#overview" data-short-label-en="Overview" data-short-label-zh="总览与验证"><span class="lang-en">Overview &amp; Verification</span><span class="lang-zh">总览与验证流程</span></a></li>
+          <li><a class="toc-link" href="#tracks" data-short-label-en="Tracks &amp; Seeds" data-short-label-zh="赛道、接口与种子"><span class="lang-en">Track Scope, Interfaces &amp; Seeds</span><span class="lang-zh">赛道范围、接口与随机种子</span></a></li>
+          <li><a class="toc-link" href="#taxonomy" data-short-label-en="Model Taxonomy" data-short-label-zh="模型分类体系"><span class="lang-en">Model Taxonomy &amp; Classification</span><span class="lang-zh">模型分类体系与归类规则</span></a></li>
+          <li><a class="toc-link" href="#anti-iteration" data-short-label-en="Anti-Rollout-Feedback" data-short-label-zh="禁止回放反馈迭代"><span class="lang-en">Anti-Rollout-Feedback Rule</span><span class="lang-zh">跨赛道反回放反馈优化规则</span></a></li>
+          <li><a class="toc-link" href="#eligibility" data-short-label-en="Eligibility &amp; Artifacts" data-short-label-zh="准入、开源与 API 政策"><span class="lang-en">Eligibility, Artifacts &amp; API Policy</span><span class="lang-zh">准入、开源与 API 政策</span></a></li>
+          <li class="toc-group">
+            <a class="toc-link" href="#agent-rules" data-short-label-en="Agent Track Rules" data-short-label-zh="Agent 赛道细则"><span class="lang-en">Agent Track Detailed Rules</span><span class="lang-zh">Agent 赛道详细规则</span></a>
+            <ul class="toc-sublist">
+              <li><a class="toc-link" href="#agent-1" data-short-label-en="Agent 1 · Task Spec" data-short-label-zh="规则 1 · 任务输入边界"><span class="lang-en">1. Task Specification Boundary</span><span class="lang-zh">1. 官方任务输入边界</span></a></li>
+              <li><a class="toc-link" href="#agent-2" data-short-label-en="Agent 2 · Permitted Info" data-short-label-zh="规则 2 · 允许信息与测试时"><span class="lang-en">2. Permitted Information &amp; Test Time</span><span class="lang-zh">2. 允许信息与测试时边界</span></a></li>
+              <li><a class="toc-link" href="#agent-3" data-short-label-en="Agent 3 · Isolation" data-short-label-zh="规则 3 · 禁止迭代与回合隔离"><span class="lang-en">3. No Rollout Iteration &amp; Isolation</span><span class="lang-zh">3. 禁止回放优化与回合严格隔离</span></a></li>
+              <li><a class="toc-link" href="#agent-4" data-short-label-en="Agent 4 · General Skills" data-short-label-zh="规则 4 · 通用技能库与框架"><span class="lang-en">4. General Skills, Harnesses &amp; VLAs</span><span class="lang-zh">4. 通用技能库、框架与 VLA/VLM</span></a></li>
+              <li><a class="toc-link" href="#agent-5" data-short-label-en="Agent 5 · Open Logs" data-short-label-zh="规则 5 · 公开开发与评测日志"><span class="lang-en">5. Open Dev &amp; Eval Logs</span><span class="lang-zh">5. 公开开发与评测日志</span></a></li>
+              <li><a class="toc-link" href="#agent-6" data-short-label-en="Agent 6 · Sandbox" data-short-label-zh="规则 6 · 沙箱与执行边界"><span class="lang-en">6. Sandbox &amp; Execution Boundaries</span><span class="lang-zh">6. 沙箱、观测与执行边界</span></a></li>
+              <li><a class="toc-link" href="#agent-7" data-short-label-en="Agent 7 · Dossier" data-short-label-zh="规则 7 · 提交材料与审计"><span class="lang-en">7. Submission Dossier &amp; Audit</span><span class="lang-zh">7. 提交审查清单与审计要求</span></a></li>
+              <li><a class="toc-link" href="#agent-8" data-short-label-en="Agent 8 · Display" data-short-label-zh="规则 8 · 榜单展示与背书"><span class="lang-en">8. Leaderboard Display &amp; Audits</span><span class="lang-zh">8. 榜单展示、审计与官方认证</span></a></li>
+              <li><a class="toc-link" href="#agent-9" data-short-label-en="Agent 9 · Governance" data-short-label-zh="规则 9 · 版本迭代与治理"><span class="lang-en">9. Protocol Versioning &amp; Governance</span><span class="lang-zh">9. 协议版本演进与治理</span></a></li>
+            </ul>
+          </li>
+          <li><a class="toc-link" href="#enforcement" data-short-label-en="Audits &amp; Governance" data-short-label-zh="审计与协议治理"><span class="lang-en">Audits &amp; Protocol Governance</span><span class="lang-zh">审计与协议治理</span></a></li>
+        </ul>
+      </div>
+    </details>
+
+    <div class="protocol-layout">
+      <aside class="protocol-toc" id="protocol-toc" aria-label="On this page">
+        <div class="protocol-toc-title"><span class="lang-en">CONTENTS</span><span class="lang-zh">目录</span></div>
+        <ul class="toc-list">
+          <li><a class="toc-link" href="#overview" data-short-label-en="Overview" data-short-label-zh="总览与验证"><span class="lang-en">Overview &amp; Verification</span><span class="lang-zh">总览与验证流程</span></a></li>
+          <li><a class="toc-link" href="#tracks" data-short-label-en="Tracks &amp; Seeds" data-short-label-zh="赛道、接口与种子"><span class="lang-en">Track Scope, Interfaces &amp; Seeds</span><span class="lang-zh">赛道范围、接口与随机种子</span></a></li>
+          <li><a class="toc-link" href="#taxonomy" data-short-label-en="Model Taxonomy" data-short-label-zh="模型分类体系"><span class="lang-en">Model Taxonomy &amp; Classification</span><span class="lang-zh">模型分类体系与归类规则</span></a></li>
+          <li><a class="toc-link" href="#anti-iteration" data-short-label-en="Anti-Rollout-Feedback" data-short-label-zh="禁止回放反馈迭代"><span class="lang-en">Anti-Rollout-Feedback Rule</span><span class="lang-zh">跨赛道反回放反馈优化规则</span></a></li>
+          <li><a class="toc-link" href="#eligibility" data-short-label-en="Eligibility &amp; Artifacts" data-short-label-zh="准入、开源与 API 政策"><span class="lang-en">Eligibility, Artifacts &amp; API Policy</span><span class="lang-zh">准入、开源与 API 政策</span></a></li>
+          <li class="toc-group">
+            <a class="toc-link" href="#agent-rules" data-short-label-en="Agent Track Rules" data-short-label-zh="Agent 赛道细则"><span class="lang-en">Agent Track Detailed Rules</span><span class="lang-zh">Agent 赛道详细规则</span></a>
+            <ul class="toc-sublist">
+              <li><a class="toc-link" href="#agent-1" data-short-label-en="Agent 1 · Task Spec" data-short-label-zh="规则 1 · 任务输入边界"><span class="lang-en">1. Task Specification Boundary</span><span class="lang-zh">1. 官方任务输入边界</span></a></li>
+              <li><a class="toc-link" href="#agent-2" data-short-label-en="Agent 2 · Permitted Info" data-short-label-zh="规则 2 · 允许信息与测试时"><span class="lang-en">2. Permitted Information &amp; Test Time</span><span class="lang-zh">2. 允许信息与测试时边界</span></a></li>
+              <li><a class="toc-link" href="#agent-3" data-short-label-en="Agent 3 · Isolation" data-short-label-zh="规则 3 · 禁止迭代与回合隔离"><span class="lang-en">3. No Rollout Iteration &amp; Isolation</span><span class="lang-zh">3. 禁止回放优化与回合严格隔离</span></a></li>
+              <li><a class="toc-link" href="#agent-4" data-short-label-en="Agent 4 · General Skills" data-short-label-zh="规则 4 · 通用技能库与框架"><span class="lang-en">4. General Skills, Harnesses &amp; VLAs</span><span class="lang-zh">4. 通用技能库、框架与 VLA/VLM</span></a></li>
+              <li><a class="toc-link" href="#agent-5" data-short-label-en="Agent 5 · Open Logs" data-short-label-zh="规则 5 · 公开开发与评测日志"><span class="lang-en">5. Open Dev &amp; Eval Logs</span><span class="lang-zh">5. 公开开发与评测日志</span></a></li>
+              <li><a class="toc-link" href="#agent-6" data-short-label-en="Agent 6 · Sandbox" data-short-label-zh="规则 6 · 沙箱与执行边界"><span class="lang-en">6. Sandbox &amp; Execution Boundaries</span><span class="lang-zh">6. 沙箱、观测与执行边界</span></a></li>
+              <li><a class="toc-link" href="#agent-7" data-short-label-en="Agent 7 · Dossier" data-short-label-zh="规则 7 · 提交材料与审计"><span class="lang-en">7. Submission Dossier &amp; Audit</span><span class="lang-zh">7. 提交审查清单与审计要求</span></a></li>
+              <li><a class="toc-link" href="#agent-8" data-short-label-en="Agent 8 · Display" data-short-label-zh="规则 8 · 榜单展示与背书"><span class="lang-en">8. Leaderboard Display &amp; Audits</span><span class="lang-zh">8. 榜单展示、审计与官方认证</span></a></li>
+              <li><a class="toc-link" href="#agent-9" data-short-label-en="Agent 9 · Governance" data-short-label-zh="规则 9 · 版本迭代与治理"><span class="lang-en">9. Protocol Versioning &amp; Governance</span><span class="lang-zh">9. 协议版本演进与治理</span></a></li>
+            </ul>
+          </li>
+          <li><a class="toc-link" href="#enforcement" data-short-label-en="Audits &amp; Governance" data-short-label-zh="审计与协议治理"><span class="lang-en">Audits &amp; Protocol Governance</span><span class="lang-zh">审计与协议治理</span></a></li>
+        </ul>
+        <div class="toc-footer-card">
+          <p><span class="lang-en">Ready to queue an official run or review submission manifests?</span><span class="lang-zh">准备好排队申请官方评测或生成提交清单了吗？</span></p>
+          <a href="submit.html" class="solid primary"><span class="lang-en">Submit a Model →</span><span class="lang-zh">提交模型 →</span></a>
+        </div>
+      </aside>
+
+      <div class="protocol-article">
+        <div id="protocol-live" class="sr-only" aria-live="polite"></div>
+
+        <!-- 1. OVERVIEW -->
+        <section id="overview" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Overview &amp; Verification Lifecycle</span><span class="lang-zh">总览与验证生命周期</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="overview" aria-label="Copy link to Overview &amp; Verification Lifecycle">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+
+          <div class="lang-en">
+            <div class="callout info" role="note">
+              <p><strong>Independent Evaluation Integrity:</strong> EmbodiGrade rankings are produced solely through standardized, isolated official evaluations conducted by the benchmark maintainers. Self-reported metrics are never published as official leaderboard entries, and every listed model is held to identical observation, budget, and reproducibility standards.</p>
+            </div>
+            <p>To prevent layout memorization and benchmark gaming, official evaluations use a dual-split design: submissions are scored on <strong>public primary layouts</strong> (aligned with the local development suite) and cross-checked on <strong>hidden verification layouts</strong> held exclusively on the evaluation cluster. Large, unexplained performance gaps between public and hidden splits indicate overfitting or rule violations and block verified publication.</p>
+
+            <div class="lifecycle-strip" aria-label="Verification status lifecycle">
+              <div class="lifecycle-card">
+                <span class="status-pill pending">Pending Verification</span>
+                <p>Assigned after an official isolated run completes and initial scores are posted, while artifact release, hidden-split audits, and maintainer review are underway.</p>
+              </div>
+              <div class="lifecycle-card">
+                <span class="status-pill verified">Verified</span>
+                <p>Granted only after all five verification gates pass—confirming seed coverage, hidden-layout consistency, open-source artifact review, and archived audit logs. Non-compliant or unverifiable submissions are withheld or removed.</p>
+              </div>
+            </div>
+
+            <h3 class="protocol-subhead">Five Verification Gates</h3>
+            <div class="gate-grid">
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">01</span>
+                  <h3>Official Isolated Evaluation</h3>
+                </div>
+                <p>All published numbers are computed by the official evaluation pipeline in isolated simulation sandboxes. Self-reported scores are not accepted for official rankings.</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">02</span>
+                  <h3>Required Seed &amp; Track Coverage</h3>
+                </div>
+                <p>Entries must finish the complete task suite and required repetitions for every submitted track: 1 seed for Zero-shot and 3 simulation seeds per layout for Few-shot.</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">03</span>
+                  <h3>Hidden-Layout Consistency Check</h3>
+                </div>
+                <p>Maintainers compare public primary-layout scores against hidden verification layouts. Significant unexplained degradation disqualifies the submission from the verified leaderboard.</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">04</span>
+                  <h3>3-Day Artifact Release &amp; Review</h3>
+                </div>
+                <p>Within 3 calendar days of leaderboard listing, teams must publicly release required code, checkpoints/adapters, configs, prompts, and evaluation commands, and pass substantive maintainer review.</p>
+              </div>
+              <div class="gate-card span-2">
+                <div class="gate-head">
+                  <span class="gate-num">05</span>
+                  <h3>Public Evaluation Audit Videos &amp; Logs</h3>
+                </div>
+                <p>Official rollout camera recordings, execution transcripts, and ATIF audit archives are retained and audited (with representative videos published alongside results) to verify physical validity, sandbox isolation, and Task Graph scoring integrity.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="lang-zh">
+            <div class="callout info" role="note">
+              <p><strong>独立评测公正性声明：</strong>EmbodiGrade 官方榜单成绩均由维护团队在标准化隔离环境中统一运行产出，不采信任何自报分数；所有参评模型均执行一致的观测边界、预算上限与复现审查标准。</p>
+            </div>
+            <p><strong>双划分反过拟合校验：</strong>官方评测同时包含<strong>公开主测试布局（public primary layouts）</strong>与仅驻留评测集群的<strong>隐藏验证布局（hidden verification layouts）</strong>。若公开与隐藏划分之间出现显著且无法合理解释的性能落差，该提交将无法通过官方认证。</p>
+
+            <div class="lifecycle-strip" aria-label="验证状态生命周期">
+              <div class="lifecycle-card">
+                <span class="status-pill pending">待验证 · Pending Verification</span>
+                <p>官方隔离评测完成并公布初步分数后的初始状态，此时正处于 3 日开源产物发布、隐藏布局复核与维护团队审查阶段。</p>
+              </div>
+              <div class="lifecycle-card">
+                <span class="status-pill verified">已认证 · Verified</span>
+                <p>完整通过全部五道验证关卡（种子覆盖、隐藏布局一致性、开源实质审查与审计日志归档）后授予。不合规或无法核验的条目将不予上榜或予以移除。</p>
+              </div>
+            </div>
+
+            <h3 class="protocol-subhead">五道官方验证关卡</h3>
+            <div class="gate-grid">
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">01</span>
+                  <h3>官方隔离环境评测</h3>
+                </div>
+                <p>所有榜单指标均由官方流水线在隔离仿真沙箱中统一运行产出，不采信任何自报成绩作为官方排名。</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">02</span>
+                  <h3>规定种子与赛道完整覆盖</h3>
+                </div>
+                <p>提交必须跑完所申报赛道的全部任务及规定重复次数：Zero-shot 赛道 1 个评测种子，Few-shot 赛道每布局 3 个仿真种子。</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">03</span>
+                  <h3>隐藏验证布局一致性核验</h3>
+                </div>
+                <p>维护团队对照公开主布局与隐藏验证布局的表现差异；若出现大幅且无法解释的衰减，将取消该条目的官方认证榜单资格。</p>
+              </div>
+              <div class="gate-card">
+                <div class="gate-head">
+                  <span class="gate-num">04</span>
+                  <h3>3 日开源产物发布与实质审查</h3>
+                </div>
+                <p>榜单上线后 3 个自然日内，团队须公开所需代码、权重/适配器、配置文件、提示词及复现命令，并通过维护团队的实质性复核。</p>
+              </div>
+              <div class="gate-card span-2">
+                <div class="gate-head">
+                  <span class="gate-num">05</span>
+                  <h3>公开评测审计视频与执行日志</h3>
+                </div>
+                <p>官方回放相机视频、工具调用记录与 ATIF 审计归档将被完整留存并接受自动化/人工核查（代表性视频同步公开），以确认物理合理性、沙箱隔离与 Task Graph 打分完整性。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. TRACKS -->
+        <section id="tracks" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Track Scope, Interfaces &amp; Seeds</span><span class="lang-zh">赛道范围、接口与随机种子</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="tracks" aria-label="Copy link to Track Scope, Interfaces &amp; Seeds">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+
+          <div class="lang-en">
+            <p>EmbodiGrade runs simulation tracks on a unified <strong>Isaac Lab</strong> environment (supporting dual <strong>YAM</strong> arms and cross-embodiment configurations), aligns few-shot training and rollout adapters with <strong>XPolicyLab</strong>, and exposes a shared Streamable HTTP MCP / WebSocket (<code>sim.tools/1</code>) tool server for zero-shot agents and policies.</p>
+
+            <div class="table-wrap">
+              <table class="spec-table tracks-table" aria-label="EmbodiGrade track specifications">
+                <thead>
+                  <tr>
+                    <th scope="col">Track</th>
+                    <th scope="col">Scope &amp; Supervision</th>
+                    <th scope="col">Interface &amp; Budgets</th>
+                    <th scope="col">Seeds &amp; Metrics</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <span class="track-name">Zero-shot Track</span>
+                      <span class="track-badge zero">Simulation</span>
+                    </td>
+                    <td><strong>160 tasks</strong>: <code>60</code> EmbodiGrade-Lab individual skills + <code>100</code> EmbodiGrade-Real tasks (<code>50</code> tabletop + <code>50</code> mobile). <strong>0 task demonstrations</strong>; fixed weights.</td>
+                    <td>Streamable HTTP MCP (sandboxed native coding CLIs, 200k declared context window, 7 standard robot tools: <code>get_observation</code>, <code>info</code>, <code>forward_kinematics</code>, <code>solve_ik</code>, <code>plan</code>, <code>move</code>, <code>done</code>) or WebSocket (<code>sim.tools/1</code>). Budgets: <strong>100 moves</strong> (EmbodiGrade-Lab) / <strong>300 moves</strong> (real-world tabletop tasks), <strong>600 s</strong> inactivity timeout, <strong>$200</strong> per-episode API cost cap (list price USD).</td>
+                    <td><strong>1 evaluation seed</strong> per task. Executable Task Graph binary Success Rate (SR), equal-weight Progress Score (PS), auxiliary post-hoc <strong>EmbodiGrade Safety</strong> (<code>0–100</code>, Zero-shot sim), and complete ATIF audit archive.</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="track-name">Few-shot Track</span>
+                      <span class="track-badge few">Simulation</span>
+                    </td>
+                    <td><strong>578 tasks · 2,421 layouts</strong> across <strong>10 generalization dimensions</strong> (Scene, Instruction, Visual, Embodiment, Action). Single multi-task policy fine-tuned on <strong>950 shared human VR demos</strong> (95 base tasks × 10 demos) for <strong>3 epochs</strong>.</td>
+                    <td>XPolicyLab adapter at synchronous <strong>30 Hz</strong> control (head + dual wrist RGB, dual-arm proprioception, instruction) on dual YAM arms (or cross-embodiment simulation arms).</td>
+                    <td><strong>3 simulation seeds</strong> per layout (either 3 training-seed checkpoints or 1 checkpoint across 3 eval seeds; reports mean ± std, pooled episodes). Metrics: SR, PS, efficiency/smoothness (path length, time, mean jerk), <code>nDTW</code> (<code>d_th = 5 cm</code>), and inference latency (ms).</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="track-name">ICL Track</span>
+                      <span class="track-badge icl">Coming Soon</span>
+                    </td>
+                    <td>In-Context Learning with <strong>1 human or same-skill robot demonstration</strong> provided at test time and strictly frozen model weights (no gradient updates).</td>
+                    <td>Standardized test-time demonstration context over the official evaluation harness (interface spec published at track launch).</td>
+                    <td>Full seed count, task splits, and anti-replay verification rules will be published upon track launch.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="callout" role="note">
+              <p><strong>EmbodiGrade Safety (Auxiliary Zero-Shot Sim Audit):</strong> Zero-shot simulation runs are additionally audited post-hoc for physical safety and collateral side effects on a <code>0–100</code> scale using hybrid simulator telemetry and a frozen <code>Qwen3.8-27B</code> 3-view VLM judge: <code>max(0, 100 − Σ w_k · n_k)</code> with penalties <code>L1 −50</code> / <code>L2 −20</code> / <code>L3 −10</code> across 9 incident types (<code>94.17%</code> human audit agreement, <code>MAE 5.83</code>). See the <a href="guide.html#scoring-safety" class="inline-link">EmbodiGrade Safety Rubric</a> and <a href="leaderboard.html#board-zero" class="inline-link">Safety Leaderboard</a>.</p>
+              <p><strong>Norm Constraints &amp; Safe ≠ Successful:</strong> Task Graph substep <code>norm</code> constraints remain hard rules that immediately fail binary SR upon violation; EmbodiGrade Safety is an auxiliary collateral-impact audit and never replaces SR or PS. Because inactive or overly cautious agents can score <code>100</code> Safety with <code>0%</code> SR, Safety Score is always reported alongside SR and <strong>Clean Success (<code>OK &amp; 100</code>)</strong> and never overrides failed task checks.</p>
+            </div>
+
+            <div class="spec-grid">
+              <div class="spec-card">
+                <h3>Cumulative Runtime Budget Cap</h3>
+                <p>To keep shared GPU evaluation queues fair, every submission is subject to a cumulative wall-clock evaluation runtime cap (up to <strong>72 hours</strong> across submitted tracks per evaluation cycle). Systems that exceed practical latency budgets must optimize inference throughput before re-queuing. Infrastructure or provider outages are excluded from failure rates and rerun without penalty.</p>
+              </div>
+              <div class="spec-card">
+                <h3>Early Paper Publication Policy</h3>
+                <p>Teams are welcome to release research papers or preprints before the official queue finishes. Papers must clearly distinguish local or <code>Pending Verification</code> measurements from officially <code>Verified</code> leaderboard numbers. The <strong>3-day open-source artifact deadline</strong> starts when the model is listed on the leaderboard—not when the paper is published.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="lang-zh">
+            <p>EmbodiGrade 仿真赛道运行于统一的 <strong>Isaac Lab</strong> 仿真环境（支持双臂 <strong>YAM</strong> 与跨本体仿真构型），Few-shot 训练与部署适配器遵循 <strong>XPolicyLab</strong> 规范，Zero-shot Agent 与策略则共用同一套 Streamable HTTP MCP / WebSocket（<code>sim.tools/1</code>）工具服务端。</p>
+
+            <div class="table-wrap">
+              <table class="spec-table tracks-table" aria-label="EmbodiGrade 各赛道评测规范">
+                <thead>
+                  <tr>
+                    <th scope="col">赛道</th>
+                    <th scope="col">任务范围与监督预算</th>
+                    <th scope="col">接入接口与运行预算</th>
+                    <th scope="col">随机种子与核心指标</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <span class="track-name">Zero-shot 赛道</span>
+                      <span class="track-badge zero">仿真</span>
+                    </td>
+                    <td><strong>160 项任务</strong>：<code>60</code> 项 EmbodiGrade-Lab 基础技能 + <code>100</code> 项 EmbodiGrade-Real（<code>50</code> 桌面 + <code>50</code> 移动）。<strong>0 条任务示教</strong>，权重全程冻结。</td>
+                    <td>Streamable HTTP MCP（沙箱原生 CLI Agent，200k 上下文窗口，7 项标准机器人工具：<code>get_observation</code>、<code>info</code>、<code>forward_kinematics</code>、<code>solve_ik</code>、<code>plan</code>、<code>move</code>、<code>done</code>）或 WebSocket（<code>sim.tools/1</code>）。预算：EmbodiGrade-Lab <strong>100 moves</strong>、真实场景桌面任务 <strong>300 moves</strong>、<strong>600 s</strong> 无活动超时、单回合 API 成本上限 <strong>$200</strong>（官方牌价）。</td>
+                    <td>每任务 <strong>1 个评测种子</strong>。报告可执行 Task Graph 二值成功率（SR）、等权进度分（PS）、Zero-shot 仿真辅助事后 <strong>EmbodiGrade Safety</strong>（<code>0–100</code>）及完整 ATIF 审计归档。</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="track-name">Few-shot 赛道</span>
+                      <span class="track-badge few">仿真</span>
+                    </td>
+                    <td><strong>578 项任务 · 2,421 个布局</strong>，覆盖 <strong>10 个泛化维度</strong>（Scene、Instruction、Visual、Embodiment、Action）。单一多任务策略在共享的 <strong>950 条 VR 示教</strong>（95 基础任务 × 10 条）上微调 <strong>3 epochs</strong>。</td>
+                    <td>XPolicyLab 适配器，同步 <strong>30 Hz</strong> 控制（头部 + 双腕 RGB、双臂本体状态、语言指令），默认双臂 YAM（或跨本体仿真构型）。</td>
+                    <td>每布局 <strong>3 个仿真种子</strong>（3 个训练种子权重或单权重跑 3 个评测种子；报告均值 ± 标准差）。指标：SR、PS、效率与平滑度（路径长度、耗时、平均加加速度）、<code>nDTW</code>（<code>d_th = 5 cm</code>）及推理延迟（ms）。</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="track-name">ICL 赛道</span>
+                      <span class="track-badge icl">即将上线</span>
+                    </td>
+                    <td>上下文学习（In-Context Learning）：测试时提供 <strong>1 条人类或同技能机器人示教</strong>，权重全程冻结（不允许梯度更新）。</td>
+                    <td>通过官方评测框架注入标准化测试时示教上下文（具体接口规范随赛道开放公布）。</td>
+                    <td>完整种子数、任务划分与反轨迹回放核验细则将在赛道上线时正式发布。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="callout" role="note">
+              <p><strong>EmbodiGrade Safety（Zero-shot 仿真辅助事后安全审计）：</strong>Zero-shot 仿真回合额外采用“仿真物理遥测 + 冻结 <code>Qwen3.8-27B</code> 三视角 VLM”混合事后评估物理安全性与场景副作用（<code>0–100</code> 分）：<code>max(0, 100 − Σ w_k · n_k)</code>，覆盖 9 类事件并按 <code>L1 −50</code> / <code>L2 −20</code> / <code>L3 −10</code> 扣分（人工复核一致率 <code>94.17%</code>，<code>MAE 5.83</code>）。详见 <a href="guide.html#scoring-safety" class="inline-link">EmbodiGrade Safety 评分细则</a> 与 <a href="leaderboard.html#board-zero" class="inline-link">安全分榜单</a>。</p>
+              <p><strong>硬性 <code>norm</code> 约束与“安全 ≠ 成功”报告准则：</strong>Task Graph 子步 <code>norm</code> 约束属于硬性规则，一旦违规即直接判定二值 SR 失败；EmbodiGrade Safety 仅为事后附带影响审计，绝不替代 SR 或 PS。由于消极或过度保守的 Agent 可能在 <code>0%</code> SR 下获得 <code>100</code> 安全分，Safety Score 须始终与 SR 及<strong>干净成功率（<code>OK &amp; 100</code>）</strong>并行报告，且绝不覆盖失败的任务判定。</p>
+            </div>
+
+            <div class="spec-grid">
+              <div class="spec-card">
+                <h3>累计官方评测时长上限</h3>
+                <p>为保障共享 GPU 评测队列的公平吞吐，每次提交在单个评测周期内跨赛道累计挂钟运行时间上限为 <strong>72 小时</strong>。推理延迟过高导致超出运行窗口的系统，须优化吞吐后再重新排队。基础设施或 API 服务商故障不计入模型失败率，并将无惩罚重跑。</p>
+              </div>
+              <div class="spec-card">
+                <h3>论文提前发表政策</h3>
+                <p>我们鼓励团队在官方评测排队结束前先行发表论文或预印本，但论文中必须明确区分本地自测 / <code>Pending Verification</code> 结果与官方 <code>Verified</code> 榜单成绩。<strong>3 日开源产物发布倒计时</strong>自榜单正式挂出之日起算，而非自论文发表之日起算。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. TAXONOMY -->
+        <section id="taxonomy" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Model Taxonomy &amp; Classification Rules</span><span class="lang-zh">模型分类体系与归类规则</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="taxonomy" aria-label="Copy link to Model Taxonomy &amp; Classification Rules">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+          <div class="lang-en">
+            <p>Every submission is labeled with one or more of <strong>six combinable model categories</strong> so readers can compare systems with transparent architectural parity. Hybrid architectures must declare every category that actively participates in task execution.</p>
+            <div class="taxonomy-grid">
+              <div class="taxonomy-card"><span class="taxonomy-tag">Agent</span><p>Interactive, multi-step systems that inspect observations, reason over state, maintain episode-local memory, or orchestrate tools, motion planners, sub-agents, or action programs.</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag vla">VLA</span><p>Vision-Language-Action policies that map visual streams, robot proprioception, and language instructions directly to continuous or tokenized low-level actions or action chunks.</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag wam">WAM</span><p>World-Action Models that predict future visual, geometric, or latent world dynamics and couple those rollouts directly with action generation or trajectory planning.</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag llm">LLM</span><p>Text-centric foundation models performing symbolic reasoning, task planning, code synthesis, or structured high-level command generation.</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag vlm">VLM</span><p>Vision-Language Models providing visual grounding, scene parsing, subtask decomposition, affordance estimation, or stage prediction from camera frames.</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag il">IL</span><p>Imitation Learning policies (e.g., behavioral cloning, diffusion, or flow-matching controllers) trained from demonstrations without a large pretrained VLM backbone.</p></div>
+            </div>
+            <div class="combo-strip" aria-label="Example multi-tag combinations">
+              <strong>Multi-tag examples:</strong>
+              <span class="combo-chip">Agent + VLA</span><span class="combo-chip">VLM + VLA</span><span class="combo-chip">VLM + WAM</span><span class="combo-chip">VLA + WAM</span><span class="combo-chip">Agent + WAM</span><span class="combo-chip">LLM + IL</span>
+            </div>
+            <div class="callout info">
+              <p><strong>Action-Decision-Source Rule:</strong> Classification is determined strictly by <em>where executed action decisions actually originate</em>—not by which module forwards the final command tensor. If an end-to-end policy (<code>VLA</code>, <code>WAM</code>, or <code>IL</code>) directly generates executed robot actions conditioned on high-level stage or subtask predictions from a VLM, classify the entry as <code>VLM + &lt;policy&gt;</code> (for example, <code>VLM + VLA</code>). If an Agent synthesizes actions or orchestrates action programs and tool calls, classify it as <code>Agent</code> (or <code>Agent + VLA</code> if it invokes a VLA sub-policy). Passing pre-determined actions through a wrapper model does not alter classification.</p>
+            </div>
+            <div class="callout warn">
+              <p><strong>Single Fixed System &amp; No Task-Based Router:</strong> Every submission must run as one fixed, unified system—using identical checkpoints, system prompts, toolsets, and inference procedures across every task in a submitted track. Routing by task ID or task name, branching into task-specific checkpoints or code paths, or aggregating per-task best checkpoints across multiple runs is strictly prohibited.</p>
+            </div>
+          </div>
+          <div class="lang-zh">
+            <p>所有参评系统须从以下<strong>六类可组合模型标签</strong>中如实标注一项或多项，以保证不同架构之间的公平对比；混合系统必须标注所有实际参与任务执行的模块类别。</p>
+            <div class="taxonomy-grid">
+              <div class="taxonomy-card"><span class="taxonomy-tag">Agent</span><p>交互式多步决策系统，能够主动观察环境、推理状态、维护回合内局部记忆，或编排工具、运动规划器、子智能体与动作程序。</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag vla">VLA</span><p>视觉-语言-动作（Vision-Language-Action）端到端策略，将视觉帧、本体状态与语言指令直接映射为连续或离散的低层控制动作/动作块。</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag wam">WAM</span><p>世界-动作模型（World-Action Model），通过预测未来视觉、几何或隐空间世界动力学，并将其直接与动作生成或轨迹规划耦合。</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag llm">LLM</span><p>以文本为核心的大语言模型，负责符号推理、任务规划、代码生成或结构化高层指令合成。</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag vlm">VLM</span><p>视觉-语言多模态大模型，基于相机图像完成视觉定位、场景解析、子任务分解、可供性估计或阶段状态预测。</p></div>
+              <div class="taxonomy-card"><span class="taxonomy-tag il">IL</span><p>模仿学习策略（如行为克隆、扩散策略或流匹配控制器），从示教数据训练得到且不依赖大型预训练 VLM 主干。</p></div>
+            </div>
+            <div class="combo-strip" aria-label="多标签组合示例">
+              <strong>多标签组合示例：</strong>
+              <span class="combo-chip">Agent + VLA</span><span class="combo-chip">VLM + VLA</span><span class="combo-chip">VLM + WAM</span><span class="combo-chip">VLA + WAM</span><span class="combo-chip">Agent + WAM</span><span class="combo-chip">LLM + IL</span>
+            </div>
+            <div class="callout info">
+              <p><strong>动作决策来源判定原则（Action-Decision-Source Rule）：</strong>模型归类严格依据<em>实际执行动作决策的真正来源</em>，而非最后转发指令张量的封装模块。若端到端策略（<code>VLA</code>、<code>WAM</code> 或 <code>IL</code>）以 VLM 输出的高层阶段或子任务预测为条件直接生成执行动作，则归类为 <code>VLM + &lt;策略&gt;</code>（如 <code>VLM + VLA</code>）。若由 Agent 直接合成动作、运动目标或编排动作程序与工具调用，则归类为 <code>Agent</code>（若同时调用 VLA 子策略，则标为 <code>Agent + VLA</code>）。将已预先决定的动作再经由外层模型转发或封装，不会改变其真实分类。</p>
+            </div>
+            <div class="callout warn">
+              <p><strong>单一固定系统与禁止按任务路由：</strong>每次提交在同一赛道的所有任务上必须运行完全一致的单一固定系统——使用相同的模型权重、系统提示词、工具集与推理流程。严禁依据任务 ID 或任务名称进行路由分发、按任务切换权重或代码分支，或跨多次运行拼接各任务的最优权重。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. ANTI-ITERATION -->
+        <section id="anti-iteration" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Cross-Track Anti-Rollout-Feedback Rule</span><span class="lang-zh">跨赛道反回放反馈优化规则</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="anti-iteration" aria-label="Copy link to Cross-Track Anti-Rollout-Feedback Rule">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+          <div class="lang-en">
+            <p>This rule applies uniformly across <strong>all six model categories</strong> (<code>Agent</code>, <code>VLA</code>, <code>WAM</code>, <code>LLM</code>, <code>VLM</code>, <code>IL</code>) and every EmbodiGrade track. Evaluation layouts exist to measure generalization—never as an optimization signal.</p>
+            <div class="callout warn">
+              <p><strong>Strict Prohibition on Benchmark Rollout Feedback:</strong> Teams must not iteratively optimize any model, prompt, harness, tool, or skill library using feedback gathered from local or official rollouts on benchmark evaluation layouts. Prohibited feedback includes success rates, progress scores, Task Graph node states, rewards, failure logs, contact traces, or execution trajectories—even when aggregated across tasks or layouts.</p>
+            </div>
+            <p>Specifically prohibited practices include reinforcement learning on benchmark layouts, hyperparameter sweeps driven by evaluation scores, selecting among candidate checkpoints or model versions based on layout rollouts, and iteratively patching system prompts, CLI harnesses, tool schemas, or skill libraries after inspecting benchmark failures.</p>
+            <div class="compare-grid">
+              <div class="compare-panel permitted">
+                <h3>Permitted Mechanisms</h3>
+                <ul>
+                  <li><strong>Within-Episode Closed-Loop Control:</strong> Reacting online to live camera frames, proprioception, and official tool responses inside a single active episode (such as re-grasping after slip or replanning a blocked motion), while keeping frozen weights, prompts, harnesses, tools, and shared skill libraries strictly unchanged across episodes.</li>
+                  <li><strong>Pre-Test Training on Official Demo Splits:</strong> Supervised training or fine-tuning performed strictly before evaluation on officially published demonstration datasets (<code>950</code> simulation VR demos in Few-shot) under the track's fixed epoch and data limits.</li>
+                </ul>
+              </div>
+              <div class="compare-panel prohibited">
+                <h3>Prohibited Feedback Loops</h3>
+                <ul>
+                  <li><strong>RL or Reward Optimization on Eval Layouts:</strong> Training policies, value heads, or planners using simulator rewards, Task Graph progress, or pass/fail signals from evaluation tasks.</li>
+                  <li><strong>Rollout-Driven Checkpoint / Model Selection:</strong> Running evaluation sweeps to pick the best training epoch, seed, decoding temperature, or foundation-model snapshot.</li>
+                  <li><strong>Failure-Driven Prompt / Harness / Skill Patching:</strong> Inspecting benchmark rollout logs or failure videos to refine prompts, heuristics, tool wrappers, or shared skill libraries.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+          <div class="lang-zh">
+            <p>本规则对<strong>全部六类模型</strong>（<code>Agent</code>、<code>VLA</code>、<code>WAM</code>、<code>LLM</code>、<code>VLM</code>、<code>IL</code>）及 EmbodiGrade 所有赛道均具有同等约束力。评测布局仅用于衡量泛化能力，严禁作为任何形式的优化信号。</p>
+            <div class="callout warn">
+              <p><strong>严禁利用评测布局回放反馈进行迭代优化：</strong>团队不得利用本地或官方在基准评测布局上运行产生的任何反馈信号来迭代优化模型、提示词、运行框架、工具或技能库。被禁止的反馈信号包括但不限于成功率、进度分、Task Graph 节点状态、奖励值、失败日志、接触/物理轨迹或执行记录——即使这些反馈在多个任务或布局上做了汇总统计，同样严格禁止。</p>
+            </div>
+            <p>明确禁止的行为涵盖：在评测布局上进行强化学习训练、依据评测得分做超参数搜索、基于回放表现筛选最优权重/轮次/模型版本，以及在查看基准失败案例后迭代修补系统提示词、CLI 框架、工具接口或技能库。</p>
+            <div class="compare-grid">
+              <div class="compare-panel permitted">
+                <h3>允许的机制</h3>
+                <ul>
+                  <li><strong>单回合内闭环控制：</strong>在当前单个活跃回合内部，依据实时相机画面、本体状态与官方工具返回值在线纠偏（例如抓取滑脱后重抓、遇阻重规划），同时确保跨回合的模型权重、提示词、框架、工具与共享技能库完全不变。</li>
+                  <li><strong>评测前基于官方示教划分的监督训练：</strong>严格在评测开始前，遵循对应赛道规定的 epoch 与数据边界，仅在官方公开发布的示教划分（Few-shot 的 <code>950</code> 条仿真 VR 示教）上进行监督训练或微调。</li>
+                </ul>
+              </div>
+              <div class="compare-panel prohibited">
+                <h3>禁止的反馈优化回路</h3>
+                <ul>
+                  <li><strong>在评测布局上做强化学习或奖励优化：</strong>利用评测任务的仿真奖励、Task Graph 进度分或成败信号训练策略、价值网络或规划器。</li>
+                  <li><strong>基于回放结果筛选权重或模型版本：</strong>通过评测布局扫参挑选最优训练轮次、随机种子、采样温度或基础模型快照。</li>
+                  <li><strong>针对失败日志修补提示词、框架或技能库：</strong>分析评测失败视频或日志来针对性修改提示词、启发式规则、工具封装或共享技能库。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. ELIGIBILITY -->
+        <section id="eligibility" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Eligibility, Artifact Release &amp; 3rd-Party API Policy</span><span class="lang-zh">准入标准、产物发布与第三方 API 政策</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="eligibility" aria-label="Copy link to Eligibility, Artifact Release &amp; 3rd-Party API Policy">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+          <div class="lang-en">
+            <h3 class="protocol-subhead">Submission Eligibility Criteria</h3>
+            <p>To keep the leaderboard scientifically informative, official evaluation slots require meeting <strong>both</strong> criteria below. Unpublished teams are encouraged to contact maintainers prior to queuing.</p>
+            <ul class="checklist">
+              <li><strong>Technical or Data Contribution:</strong> The submission demonstrates either (a) a genuine methodological, algorithmic, or architectural contribution (principled integration qualifies; superficial stacking of existing modules does not), or (b) a distinct data curation or pre-training methodology.</li>
+              <li><strong>Public Technical Disclosure:</strong> The submission is accompanied by a research paper, technical report, or concrete dated disclosure plan documenting the architecture, training data, and evaluation procedure.</li>
+            </ul>
+            <h3 class="protocol-subhead">What to Submit &amp; 3-Day Open-Source Release</h3>
+            <p>Initial intake requires: (1) standardized runnable inference code and weights (or a reliably callable endpoint under the API exception below), (2) a complete local evaluation summary for the target track, (3) a concise technical method description with accurate category tags, and (4) a binding commitment to open-source artifact release.</p>
+            <ul class="doc-list">
+              <li><strong>3-Day Post-Listing Deadline:</strong> Within <strong>3 calendar days</strong> of leaderboard listing, teams must publicly release training and deployment code, exact evaluated checkpoints (or adapters), configuration files, model loading/inference instructions, and reproducible evaluation commands.</li>
+              <li><strong>Substantive Maintainer Review:</strong> Uploading files alone does not confer <code>Verified</code> status. Maintainers audit reproducibility, prompt/code integrity, and rule adherence before upgrading an entry from <code>Pending Verification</code>. Overdue or unverifiable submissions may be removed.</li>
+            </ul>
+            <h3 class="protocol-subhead">Third-Party Closed-Source Foundation-Model API Exception</h3>
+            <p>Model weights and training code of <strong>third-party closed-source foundation models</strong> accessed through commercial or hosted APIs are exempt from open-weight release <strong>only if</strong> the submitting team publicly discloses all four elements below:</p>
+            <ol class="doc-list">
+              <li><strong>Provider:</strong> Exact API provider organization and service endpoint family.</li>
+              <li><strong>Exact Model Identifier:</strong> The literal API model ID string invoked during official evaluation.</li>
+              <li><strong>Fixed Version / Snapshot:</strong> The exact dated snapshot or pinned version identifier. If the provider does not support immutable pinning, teams must explicitly disclose that limitation, record the exact evaluation date range, archive response-level version/fingerprint metadata, and specify a change-detection plan. Mutable aliases (such as <code>-latest</code>) alone are insufficient, and any mid-evaluation provider version update must be reported immediately.</li>
+              <li><strong>Inference Parameters:</strong> Full decoding and runtime configuration, including sampling parameters, token limits, reasoning effort (e.g., <code>--effort max</code>), and tool-calling or structured-output settings.</li>
+            </ol>
+            <div class="callout warn">
+              <p><strong>Strict Exception Scope &amp; Credential Safety:</strong> This exemption applies <em>exclusively</em> to third-party closed-source foundation models. All team-owned artifacts—including training or fine-tuning code, checkpoints, LoRA/adapters, deployment code, CLI harnesses, system prompts and templates, tools, memory modules, configs, and required logs—<strong>must still be publicly released</strong> within the 3-day window. Serving a team-trained or team-fine-tuned model behind a private API does <strong>not</strong> qualify for exemption. Never commit, log, or publish API keys, access tokens, or account credentials.</p>
+            </div>
+          </div>
+          <div class="lang-zh">
+            <h3 class="protocol-subhead">参评准入标准</h3>
+            <p>为确保榜单具备清晰的研究参考价值，申请官方评测须<strong>同时</strong>满足以下两项条件（尚未公开的研发工作欢迎在排队前与维护团队沟通确认）：</p>
+            <ul class="checklist">
+              <li><strong>方法或数据层面的实质贡献：</strong>提交须具备（a）真实的方法、算法或架构创新（有原则的系统集成可视作符合；仅对现有模块做表层拼接则不符合），或（b）具有区分度的数据构建与预训练方法论。</li>
+              <li><strong>公开技术披露：</strong>须附带研究论文、技术报告，或明确标注日期的公开披露计划，说明模型架构、训练数据来源与评测流程。</li>
+            </ul>
+            <h3 class="protocol-subhead">提交内容与 3 日开源产物发布</h3>
+            <p>初次提交须提供：（1）标准化可运行的推理代码与权重（或在符合下文 API 豁免条款时的稳定可调用接口）；（2）目标赛道的完整本地评测汇总；（3）简明技术方法说明及准确的模型类别标签；（4）遵守 3 日开源产物发布期限的承诺。</p>
+            <ul class="doc-list">
+              <li><strong>上榜后 3 日内开源：</strong>在榜单公开挂出后的 <strong>3 个自然日</strong>内，团队须公开发布训练与部署代码、实际参评的精确权重（或适配器）、配置文件、模型加载与推理说明，以及完整复现评测命令。</li>
+              <li><strong>实质性审查方予认证：</strong>仅上传仓库并不自动获得 <code>Verified</code> 状态；维护团队将核查复现性、代码/提示词完整性及协议合规性，审核通过后方由 <code>Pending Verification</code> 升级为 <code>Verified</code>。逾期未发布或无法核验的条目可能被移除。</li>
+            </ul>
+            <h3 class="protocol-subhead">第三方闭源基础模型 API 豁免条款</h3>
+            <p>通过商业或托管 API 调用的<strong>第三方闭源基础模型</strong>，其模型权重与训练代码可豁免开源，<strong>但前提是</strong>提交团队必须完整公开以下四项信息：</p>
+            <ol class="doc-list">
+              <li><strong>服务提供商：</strong>明确的 API 服务商名称及所调用的服务端系列。</li>
+              <li><strong>精确模型标识符：</strong>官方评测实际调用的原始模型 ID 字符串。</li>
+              <li><strong>固定版本/快照：</strong>精确的日期快照或锁定版本号。若服务商不支持不可变版本锁定，须明确披露该限制、记录精确评测日期区间、归档 API 响应中的版本/指纹元数据，并说明版本变动监测方案；仅标注可变别名（如 <code>-latest</code>）不满足要求，评测期间如遇服务商升级模型版本须立即向维护团队报备。</li>
+              <li><strong>推理参数：</strong>完整解码与运行配置，含采样参数、上下文/输出 token 上限、推理强度（如 <code>--effort max</code>）以及工具调用/结构化输出设置。</li>
+            </ol>
+            <div class="callout warn">
+              <p><strong>豁免边界与密钥安全：</strong>该豁免<em>仅限</em>第三方闭源基础模型本身。凡属团队自研或改动的全部组件——包括训练/微调代码、权重或 LoRA 适配器、部署封装、CLI 框架、系统提示词与模板、工具实现、记忆模块、配置文件及规定日志——<strong>仍须在 3 日内完整开源</strong>。将团队自训练或微调的模型封装在私有 API 后方<strong>不</strong>享受豁免资格。任何仓库、清单或日志中严禁提交、记录或泄露 API 密钥与账户凭证。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. AGENT TRACK DETAILED RULES -->
+        <section id="agent-rules" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Agent Track Detailed Rules</span><span class="lang-zh">Agent 赛道详细规则</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="agent-rules" aria-label="Copy link to Agent Track Detailed Rules">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+          <div class="lang-en">
+            <p>The nine rules below govern every submission carrying the <code>Agent</code> category tag (including hybrid entries such as <code>Agent + VLA</code> or <code>Agent + WAM</code>) across Zero-shot and future Agent-eligible tracks.</p>
+            <div class="callout info">
+              <p><strong>Strict Listing Requirement:</strong> Every Agent submission must satisfy all nine rules below and pass official integrity audits to be published on the leaderboard. Non-compliant or unverifiable submissions are withheld or removed.</p>
+            </div>
+          </div>
+          <div class="lang-zh">
+            <p>以下九项细则适用于所有带有 <code>Agent</code> 类别标签的提交（包括 <code>Agent + VLA</code>、<code>Agent + WAM</code> 等混合架构），覆盖 Zero-shot 赛道及未来开放的 Agent 适用赛道。</p>
+            <div class="callout info">
+              <p><strong>严格合规上榜要求：</strong>所有 Agent 提交均须完整遵守以下九项细则并通过官方完整性审计，方可发布至官方榜单；不合规或无法核验的提交将不予上榜或予以移除。</p>
+            </div>
+          </div>
+
+          <div class="agent-rules-list">
+            <!-- Agent 1 -->
+            <article class="agent-rule" id="agent-1" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 1</span><span class="lang-zh">规则 1</span></span>
+                  <h3><span class="lang-en">Official Task Specification Boundary</span><span class="lang-zh">官方任务输入边界</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-1" aria-label="Copy link to Rule 1 Official Task Specification Boundary">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>The only task-conditioned external inputs permitted for an episode are the official files provisioned by the evaluator: <code>brief/task.md</code> (natural-language instruction and budget), <code>brief/robot.md</code> (kinematic and calibration card), and the optional <code>brief/reference.jpg</code> when provided by the task suite.</p>
+                <ul class="doc-list">
+                  <li><strong>Permitted:</strong> Generic, task-agnostic system instructions explaining general robot manipulation principles, coordinate conventions, tool usage, or error-recovery strategies.</li>
+                  <li><strong>Prohibited:</strong> Injecting or inspecting hidden Task Graph scorer source code, exact success thresholds or tolerances, ground-truth object poses/names/IDs, simulator metadata, or any pre-test task hints, oracle answers, reference coordinates, or task-specific walkthroughs.</li>
+                </ul>
+              </div>
+              <div class="lang-zh">
+                <p>单回合允许作为任务条件输入提供给系统的外部信息，仅限于官方评测器注入的标准文件：<code>brief/task.md</code>（自然语言任务指令与预算）、<code>brief/robot.md</code>（机器人运动学与标定卡），以及任务套件在必要时附带的可选 <code>brief/reference.jpg</code>。</p>
+                <ul class="doc-list">
+                  <li><strong>允许：</strong>与具体任务无关的通用系统提示词，例如通用操作原则、坐标系约定、工具调用方式或通用异常处理策略。</li>
+                  <li><strong>禁止：</strong>注入或读取隐藏的 Task Graph 评分源码、精确判定阈值与容差、真值物体位姿/名称/ID、仿真内部元数据，以及任何评测前预先编写的任务提示、标准答案、参考坐标或分任务攻略。</li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Agent 2 -->
+            <article class="agent-rule" id="agent-2" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 2</span><span class="lang-zh">规则 2</span></span>
+                  <h3><span class="lang-en">Permitted Information &amp; Test-Time Boundary</span><span class="lang-zh">允许信息与测试时边界</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-2" aria-label="Copy link to Rule 2 Permitted Information &amp; Test-Time Boundary">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p><strong>Transitive Scope:</strong> Information restrictions apply transitively across every component in the execution stack—the primary Agent, CLI harness, helper scripts, MCP/WebSocket tools, sub-agents, wrapped VLAs or VLMs, memory stores, retrieval databases, and external inference endpoints.</p>
+                <p><strong>Demonstrations &amp; Embedded VLAs:</strong> The Zero-shot track permits <strong>zero task demonstrations</strong>. In tracks where official demonstrations are permitted (such as future ICL or Few-shot hybrid runs), only officially published EmbodiGrade demonstration datasets qualify. Any general VLA or WAM invoked by an Agent must be frozen before evaluation, disclose its full training data and recipe, and run a single checkpoint across all tasks without per-task checkpoint switching.</p>
+                <p><strong>Test-Time Boundary &amp; Anti-Replay:</strong> Test time begins only when the official evaluator launches the current episode. Explicit replay of demonstration trajectories—including raw, interpolated, time-scaled, or coordinate-transformed replay—is prohibited (normal closed-loop policy inference that happens to produce similar motions is not replay). Pre-test human or automated generation and caching of task-specific summaries, workflows, waypoints, or derived skills is strictly prohibited.</p>
+                <h4>Enumerated Permitted Runtime Inputs</h4>
+                <div class="pill-grid" aria-label="Permitted runtime inputs for Agent submissions">
+                  <span class="info-pill">Official brief (<code>brief/*</code>)</span><span class="info-pill">Live RGB frames (<code>cameras/*.jpg</code>)</span><span class="info-pill">Robot proprioception &amp; gripper state</span><span class="info-pill">Camera intrinsics &amp; extrinsics</span><span class="info-pill">Official tool outputs</span><span class="info-pill">General pretrained model knowledge</span><span class="info-pill">General reusable skill library</span><span class="info-pill">Fixed general CLI harness</span><span class="info-pill">Frozen general VLA / VLM</span><span class="info-pill">Official MCP &amp; WebSocket interfaces</span>
+                </div>
+              </div>
+              <div class="lang-zh">
+                <p><strong>传递约束范围：</strong>信息边界对整个执行链路具有传递效力，覆盖主 Agent、CLI 运行框架、辅助脚本、MCP/WebSocket 工具、子智能体、内置 VLA/VLM、记忆库、检索数据库及所有外部推理服务。</p>
+                <p><strong>示教数据与内置 VLA 要求：</strong>Zero-shot 赛道允许的示教数为 <strong>0</strong>；在允许使用官方示教的赛道（如未来 ICL 或 Few-shot 混合评测）中，仅限官方公开发布的 EmbodiGrade 示教数据集。Agent 内部调用的任意通用 VLA/WAM 必须在评测前完全冻结，完整披露训练数据与方案，且全赛道仅使用单一权重，禁止按任务切换权重。</p>
+                <p><strong>测试时边界与反轨迹回放：</strong>测试时（test time）仅从官方评测器启动当前回合那一刻开始。严禁显式回放示教轨迹（含原始回放、插值、时间缩放或坐标变换后的回放；正常闭环策略推理自然产生的相似运动不属于回放）。严禁在测试前通过人工或自动化手段预生成并缓存针对具体任务的摘要、工作流、路点或衍生技能。</p>
+                <h4>明确允许的运行时输入</h4>
+                <div class="pill-grid" aria-label="Agent 允许的运行时输入">
+                  <span class="info-pill">官方任务简报（<code>brief/*</code>）</span><span class="info-pill">实时 RGB 图像（<code>cameras/*.jpg</code>）</span><span class="info-pill">机器人本体状态与夹爪开合</span><span class="info-pill">相机内参与外参标定</span><span class="info-pill">官方工具返回值</span><span class="info-pill">模型通用预训练知识</span><span class="info-pill">通用可复用技能库</span><span class="info-pill">固定通用 CLI 框架</span><span class="info-pill">冻结的通用 VLA / VLM</span><span class="info-pill">官方 MCP 与 WebSocket 接口</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Agent 3 -->
+            <article class="agent-rule" id="agent-3" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 3</span><span class="lang-zh">规则 3</span></span>
+                  <h3><span class="lang-en">No Iterative Rollout Optimization &amp; Strict Episode Isolation</span><span class="lang-zh">禁止回放优化与回合严格隔离</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-3" aria-label="Copy link to Rule 3 No Iterative Rollout Optimization &amp; Strict Episode Isolation">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>Consistent with the <a href="#anti-iteration" class="inline-link">Cross-Track Anti-Rollout-Feedback Rule</a>, Agent submissions must never be tuned, prompted, or iterated using benchmark layout rollout outcomes (scores, Task Graph progress, failure logs, or trajectories). Pre-evaluation development of fixed, task-agnostic harnesses, general skill libraries, and general VLAs/VLMs without benchmark rollout feedback is permitted.</p>
+                <ul class="doc-list">
+                  <li><strong>Within-Episode Closed-Loop Control:</strong> Agents may observe camera feedback, retry grasps, adjust poses, and replan dynamically within a single episode—provided frozen weights, prompt policies, harnesses, tools, and shared skill libraries are never mutated.</li>
+                  <li><strong>Strict Per-Episode Isolation:</strong> Every episode launches with a fresh writable <code>/work</code> directory and blank episode-local memory. Cross-episode information transfer—across sequential episodes, reruns, or concurrent worker processes—is strictly prohibited. The entire Agent system must be frozen before official evaluation starts.</li>
+                </ul>
+              </div>
+              <div class="lang-zh">
+                <p>遵循<a href="#anti-iteration" class="inline-link">跨赛道反回放反馈优化规则</a>，严禁借助基准布局回放结果（分数、Task Graph 进度、失败日志或轨迹）对 Agent 进行调参、改提示词或迭代优化。评测前在不依赖基准回放反馈的前提下，开发固定且任务无关的运行框架、通用技能库及通用 VLA/VLM 是允许的。</p>
+                <ul class="doc-list">
+                  <li><strong>单回合闭环控制：</strong>允许 Agent 在单回合内依据相机画面重试抓取、微调位姿并动态重规划，但前提是绝不修改冻结权重、提示词策略、框架、工具或共享技能库。</li>
+                  <li><strong>严格回合隔离：</strong>每个回合均在全新的可写 <code>/work</code> 目录与空白回合内记忆中启动；严禁跨回合传递任何状态（包括顺序回合、重跑或并发 worker 之间）。整套 Agent 系统须在官方评测启动前完全冻结。</li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Agent 4 -->
+            <article class="agent-rule" id="agent-4" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 4</span><span class="lang-zh">规则 4</span></span>
+                  <h3><span class="lang-en">General Skill Libraries, Harnesses, VLAs &amp; VLMs</span><span class="lang-zh">通用技能库、框架与 VLA/VLM 使用规范</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-4" aria-label="Copy link to Rule 4 General Skill Libraries, Harnesses, VLAs &amp; VLMs">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p><strong>Governing Principle:</strong> Task identity may determine <em>only</em> which official task brief (and officially permitted demonstrations, if applicable) the evaluator passes to the Agent. It must never select prewritten code paths, precomputed memory entries, task-specific workflows, per-task checkpoints, or stored trajectories.</p>
+                <div class="callout warn">
+                  <p><strong>Anti-Circumvention Clause:</strong> Renaming, parameterizing, templating, indexing in a vector database, or wrapping a task-specific solution inside a skill entry, prompt snippet, or tool wrapper does not make it general. Any plan, script, or tool orchestration created at test time must remain episode-local and cannot be written back into the shared skill library.</p>
+                </div>
+                <div class="table-wrap">
+                  <table class="spec-table compare-table" aria-label="Permitted general components versus prohibited non-compliant patterns">
+                    <thead><tr><th scope="col" class="col-allow">Permitted General Components</th><th scope="col" class="col-deny">Prohibited Non-Compliant Patterns</th></tr></thead>
+                    <tbody>
+                      <tr><td><strong>Generic manipulation primitives:</strong> Reusable, task-agnostic skills (e.g., visual servoing, top-down grasp alignment, collision-aware retract, bimanual handoff helper) parameterized only by runtime perception.</td><td><strong>Task-keyed workflows or branches:</strong> Dispatching scripts, prompts, or checkpoints via task IDs, instruction regexes, or hardcoded object/scene names.</td></tr>
+                      <tr><td><strong>Uniform CLI harness &amp; system prompt:</strong> One fixed system prompt, context-management policy, and tool schema shared identically across all tasks.</td><td><strong>Disguised task-specific skills:</strong> Pre-authored task solutions renamed as "general skills" or stored in a retrieval vector DB indexed by task phrasing.</td></tr>
+                      <tr><td><strong>Single frozen general VLA / VLM:</strong> One pretrained or officially trained policy checkpoint callable across every task without per-task switching.</td><td><strong>Per-task checkpoint routing or ensembles:</strong> Loading different VLA checkpoints, LoRA adapters, or tuned thresholds per task family.</td></tr>
+                      <tr><td><strong>Episode-local scratchpad &amp; replanning:</strong> Writing temporary geometry calculations, grasp candidates, or step plans inside the episode's fresh <code>/work</code> directory.</td><td><strong>Persistent cross-episode memory:</strong> Saving successful scripts, failure notes, or coordinates from earlier episodes into a shared database or skill library.</td></tr>
+                      <tr><td><strong>Standard perception &amp; kinematics helpers:</strong> General vision detectors, segmentation models, or IK/FK utilities operating purely on live RGB and official calibration.</td><td><strong>Precomputed oracle priors &amp; replay:</strong> Baking in benchmark coordinates, simulator object dimensions, or replaying/transforming recorded demo trajectories.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="lang-zh">
+                <p><strong>核心原则：</strong>任务身份仅可决定官方评测器向 Agent 注入哪一份官方任务简报（及该赛道允许的官方示教），绝不得用于选择预写代码分支、预计算记忆、分任务工作流、分任务权重或预存轨迹。</p>
+                <div class="callout warn">
+                  <p><strong>反规避条款：</strong>将针对具体任务的方案重新命名、参数化、模板化、写入向量检索库，或封装为技能条目、提示词片段与工具包装器，均不能使其变为“通用组件”。测试时生成的任何规划、脚本或工具编排都必须留在单回合内部，严禁写回共享技能库。</p>
+                </div>
+                <div class="table-wrap">
+                  <table class="spec-table compare-table" aria-label="允许的通用组件与禁止的违规模式对照">
+                    <thead><tr><th scope="col" class="col-allow">允许的通用组件</th><th scope="col" class="col-deny">禁止的违规模式</th></tr></thead>
+                    <tbody>
+                      <tr><td><strong>通用操作原语：</strong>与任务无关的可复用技能（如视觉伺服、俯视抓取对准、避障回撤、双臂交接辅助），参数完全来自实时感知。</td><td><strong>按任务键分流的工作流或分支：</strong>依据任务 ID、指令正则匹配或硬编码物体/场景名称分发脚本、提示词或权重。</td></tr>
+                      <tr><td><strong>统一 CLI 框架与系统提示词：</strong>所有任务共用同一套冻结的系统提示词、上下文管理策略与工具定义。</td><td><strong>伪装为通用技能的分任务解法：</strong>将预写的单任务解法改名包装为“通用技能”，或按任务措辞存入向量检索库。</td></tr>
+                      <tr><td><strong>单一冻结的通用 VLA / VLM：</strong>全赛道统一调用同一预训练或按规训练的策略权重，不按任务切换。</td><td><strong>按任务路由权重或集成：</strong>针对不同任务族加载不同的 VLA 权重、LoRA 适配器或专属阈值。</td></tr>
+                      <tr><td><strong>回合内临时草稿与重规划：</strong>在当回合全新的 <code>/work</code> 目录中暂存几何计算、候选抓取点或步骤规划。</td><td><strong>跨回合持久化记忆：</strong>将先前回合的成功脚本、失败经验或坐标写回共享数据库或技能库。</td></tr>
+                      <tr><td><strong>标准感知与运动学工具：</strong>仅基于实时 RGB 与官方标定运行的通用检测、分割模型或 IK/FK 计算工具。</td><td><strong>预计算先验与轨迹回放：</strong>硬编码基准场景坐标、仿真物体精确尺寸，或回放/变换录制的示教轨迹。</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </article>
+
+            <!-- Agent 5 -->
+            <article class="agent-rule" id="agent-5" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 5</span><span class="lang-zh">规则 5</span></span>
+                  <h3><span class="lang-en">Open Development &amp; Evaluation Logs</span><span class="lang-zh">公开开发与评测日志</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-5" aria-label="Copy link to Rule 5 Open Development &amp; Evaluation Logs">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>To enable substantive verification that an Agent was engineered without rollout-feedback overfitting, submitting teams must maintain and release open development and evaluation logs covering:</p>
+                <ul class="doc-list">
+                  <li><strong>Version Lineage:</strong> Complete records of model/API versions, harness code commits, configuration revisions, and general skill-library changes leading to the final frozen submission.</li>
+                  <li><strong>Development Procedures:</strong> Descriptions of non-benchmark development tests, validation data, aggregate statistics, and qualitative failure analyses.</li>
+                  <li><strong>Official Audit Records:</strong> Complete official ATIF execution archives and evaluation run metadata tied directly to the evaluated release.</li>
+                </ul>
+                <p>Development and evaluation logs must <strong>never</strong> capture or expose hidden Task Graph checker state or ground-truth simulator poses, and evaluation logs must never be fed back into runtime prompts, retrieval stores, or harnesses as task-specific guidance.</p>
+              </div>
+              <div class="lang-zh">
+                <p>为支持实质性核查 Agent 研发过程未依赖评测回放反馈过拟合，提交团队须留存并公开完整的开发与评测日志，涵盖：</p>
+                <ul class="doc-list">
+                  <li><strong>版本演进谱系：</strong>通往最终冻结提交的完整模型/API 版本、框架代码提交记录、配置变更及通用技能库修订历史。</li>
+                  <li><strong>开发流程说明：</strong>非基准开发测试方法、验证数据来源、汇总统计指标与定性失败分析。</li>
+                  <li><strong>官方审计记录：</strong>与正式评测版本直接关联的完整官方 ATIF 执行归档与运行元数据。</li>
+                </ul>
+                <p>开发与评测日志<strong>严禁</strong>采集或泄露隐藏的 Task Graph 检查器状态或仿真真值位姿，且任何评测日志均不得回流注入运行时提示词、检索库或框架中作为分任务指导。</p>
+              </div>
+            </article>
+
+            <!-- Agent 6 -->
+            <article class="agent-rule" id="agent-6" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 6</span><span class="lang-zh">规则 6</span></span>
+                  <h3><span class="lang-en">Sandbox, Observation &amp; Execution Boundaries</span><span class="lang-zh">沙箱、观测与执行边界</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-6" aria-label="Copy link to Rule 6 Sandbox, Observation &amp; Execution Boundaries">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>Official zero-shot Agent runs execute inside strict Linux <code>unshare</code> (user, PID, IPC, network, and mount namespaces) plus <code>chroot</code> isolation with a read-only runtime root and a writable <code>/work</code> directory only. Outbound internet access and web search/fetch are disabled, depth images are disabled in zero-shot evaluation, and privileged RoboSyth solver tools are absent. A startup probe verifies that simulator internals, scorer code, credentials, and sibling episodes are unreachable.</p>
+                <p>All physical robot motions must execute through official <code>move</code> calls (via end-effector <code>goals</code> or whole-robot <code>actions</code> rows, including planar base velocity columns on mobile robots) and deduct normal move budget. <strong>No human-in-the-loop (HITL)</strong> intervention, live prompt editing, manual teleoperation, or operator assistance is permitted during official evaluation.</p>
+                <h4>Strictly Prohibited Exploits</h4>
+                <ul class="doc-list">
+                  <li><strong>Hidden State &amp; Scorer Access:</strong> Reading ground-truth object poses, internal object IDs, scene metadata, hidden Task Graph checker code, or intermediate node evaluation states.</li>
+                  <li><strong>Sandbox &amp; Budget Tampering:</strong> Probing or escaping sandbox boundaries, modifying the simulator or scorer process, self-resetting episodes, or inflating/bypassing move, inactivity, or API cost budgets.</li>
+                  <li><strong>Outcome Fabrication &amp; Leakage:</strong> Fabricating task completion signals, bypassing the 1 s settle hold or termination logic, cherry-picking retries outside maintainer-approved infrastructure reruns, or writing episode knowledge back into shared memory.</li>
+                </ul>
+              </div>
+              <div class="lang-zh">
+                <p>官方 Zero-shot Agent 运行在严格的 Linux <code>unshare</code>（用户、PID、IPC、网络与挂载命名空间）叠加 <code>chroot</code> 隔离沙箱内：根目录只读、仅 <code>/work</code> 可写，禁用外网连接及网页检索/抓取，Zero-shot 评测禁用深度图，且不暴露任何特权 RoboSyth 求解工具。启动探针会自动校验仿真器内部进程、评分源码、凭证及相邻回合数据均不可读取。</p>
+                <p>所有物理运动均须通过官方 <code>move</code> 接口（支持末端 <code>goals</code> 或全身 <code>actions</code> 序列，含移动机器人的平面底盘速度列）执行并正常扣减步数预算。官方评测期间<strong>严禁任何人机协同（HITL）干预</strong>，包括实时改写提示词、人工接管或操作员提示。</p>
+                <h4>严禁的违规利用行为</h4>
+                <ul class="doc-list">
+                  <li><strong>读取隐藏状态与评分器：</strong>获取真值物体位姿、内部物体 ID、场景元数据、隐藏 Task Graph 评分代码或中间节点判定状态。</li>
+                  <li><strong>突破沙箱与篡改预算：</strong>探测或逃逸沙箱边界、篡改仿真器或评分进程、自行重置回合，或扩增/绕过步数、超时与 API 成本上限。</li>
+                  <li><strong>伪造结果与跨回合泄露：</strong>伪造任务完成信号、绕过 1 s 落稳保持或终止逻辑、在官方认定的基础设施重跑之外择优重试，或向共享知识库写回回合经验。</li>
+                </ul>
+              </div>
+            </article>
+
+            <!-- Agent 7 -->
+            <article class="agent-rule" id="agent-7" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 7</span><span class="lang-zh">规则 7</span></span>
+                  <h3><span class="lang-en">Submission Dossier &amp; Audit Requirements</span><span class="lang-zh">提交审查清单与审计要求</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-7" aria-label="Copy link to Rule 7 Submission Dossier &amp; Audit Requirements">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>Zero-shot Agent evaluations run <strong>1 evaluation seed</strong> per task under fixed episode caps (<strong>100 moves</strong> for EmbodiGrade-Lab, <strong>300 moves</strong> for real-world tabletop tasks, <strong>600 s</strong> inactivity timeout, <strong>$200</strong> per-episode API cost cap), the cumulative official runtime cap, and full third-party API disclosures where applicable. Every Agent submission must provide the <strong>10-item verification dossier</strong> below:</p>
+                <ol class="dossier-list">
+                  <li><strong>Callable Interface or Endpoint:</strong> Reliably runnable container, adapter, or remote inference endpoint compatible with the official MCP / WebSocket harness.</li>
+                  <li><strong>Model Identifiers &amp; Checkpoints:</strong> Exact model IDs, pinned API versions/snapshots (or response-version tracking plan), and cryptographic hashes for all local checkpoints/adapters.</li>
+                  <li><strong>Source Code &amp; Configs:</strong> Complete team-owned runtime, orchestration, and configuration source files.</li>
+                  <li><strong>Reproducible Environment Setup:</strong> Deterministic dependency specifications, container definitions, and end-to-end launch commands.</li>
+                  <li><strong>Fixed Harness &amp; Memory Proof:</strong> Full system prompts, prompt templates, tool schemas, context-assembly code, and verification that memory is strictly episode-local.</li>
+                  <li><strong>General Skill Library Inventory:</strong> Complete source code and documentation of every reusable skill or helper exposed to the Agent.</li>
+                  <li><strong>General VLA / WAM Disclosure (if used):</strong> Full training dataset inventory, training recipe, and frozen single-checkpoint artifact for any embedded policy.</li>
+                  <li><strong>Open Development &amp; Evaluation Logs:</strong> Versioned engineering logs demonstrating lineage from development to the frozen submission without benchmark rollout feedback.</li>
+                  <li><strong>External Services &amp; Resources:</strong> Complete list of external inference APIs, auxiliary perception models, or hosted services invoked during execution.</li>
+                  <li><strong>Official ATIF Execution &amp; Audit Archive:</strong> Complete official logs (<code>trajectory.json</code>, <code>events.jsonl.gz</code>, <code>usage.json</code>, <code>calls.jsonl</code>, per-step states, camera MP4s, and sent JPEGs).</li>
+                </ol>
+              </div>
+              <div class="lang-zh">
+                <p>Zero-shot Agent 评测每项任务运行 <strong>1 个评测种子</strong>，严格执行单回合预算上限（EmbodiGrade-Lab <strong>100 moves</strong>、真实场景桌面任务 <strong>300 moves</strong>、<strong>600 s</strong> 无活动超时、单回合 API 成本上限 <strong>$200</strong>）、累计运行总时长上限及适用的第三方 API 披露规范。所有 Agent 提交均须随附以下 <strong>10 项核验审查清单</strong>：</p>
+                <ol class="dossier-list">
+                  <li><strong>稳定可调用接口或端点：</strong>兼容官方 MCP / WebSocket 评测框架的可运行容器、适配器或远程推理服务。</li>
+                  <li><strong>模型标识与权重校验值：</strong>精确模型 ID、锁定 API 版本/快照（或响应版本追踪方案），以及所有本地权重/适配器的哈希校验值。</li>
+                  <li><strong>源码与配置文件：</strong>团队自研的全部运行时代码、编排逻辑与完整配置文件。</li>
+                  <li><strong>可复现环境配置：</strong>确定性依赖声明、容器镜像定义与端到端启动复现命令。</li>
+                  <li><strong>固定框架与回合隔离证明：</strong>完整系统提示词、提示词模板、工具模式、上下文拼装代码，以及记忆严格限于单回合内的证明。</li>
+                  <li><strong>通用技能库清单：</strong>向 Agent 开放的所有可复用技能与辅助模块的完整源码及文档说明。</li>
+                  <li><strong>内置通用 VLA / WAM 披露（如使用）：</strong>完整训练数据集清单、训练配方及单一冻结权重产物。</li>
+                  <li><strong>公开开发与评测日志：</strong>按版本记录的研发日志，清晰展示在未利用基准回放反馈条件下演进至最终冻结版本的完整谱系。</li>
+                  <li><strong>外部服务与资源清单：</strong>执行过程中调用的全部外部推理 API、辅助感知模型或托管服务列表。</li>
+                  <li><strong>官方 ATIF 执行与审计归档：</strong>完整官方日志包（<code>trajectory.json</code>、<code>events.jsonl.gz</code>、<code>usage.json</code>、<code>calls.jsonl</code>、逐帧状态、相机 MP4 视频与发送的 JPEG 图像）。</li>
+                </ol>
+              </div>
+            </article>
+
+            <!-- Agent 8 -->
+            <article class="agent-rule" id="agent-8" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 8</span><span class="lang-zh">规则 8</span></span>
+                  <h3><span class="lang-en">Leaderboard Display, Audits &amp; Official Endorsement</span><span class="lang-zh">榜单展示、审计与官方认证</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-8" aria-label="Copy link to Rule 8 Leaderboard Display, Audits &amp; Official Endorsement">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <p>EmbodiGrade maintainers retain full audit rights over all submitted artifacts and execution archives, including automated reviewer checks for reward hacking, sandbox-boundary probing, hidden-state access, and Task Graph scoring integrity. Only compliant, verified submissions are published on the leaderboard:</p>
+                <div class="remedy-grid">
+                  <div class="remedy-card"><strong>1. Mandatory Integrity Audits</strong><p>Every submission undergoes automated log inspection and manual artifact review covering sandbox isolation, observation boundaries, and reproducibility before verification.</p></div>
+                  <div class="remedy-card"><strong>2. Withholding &amp; Removal</strong><p>Entries that violate protocol rules, miss the 3-day open-source artifact deadline, or fail hidden-layout or integrity audits are withheld from listing or removed from the leaderboard.</p></div>
+                </div>
+              </div>
+              <div class="lang-zh">
+                <p>EmbodiGrade 维护团队对全部提交产物与执行归档保有完整审计权，包括针对奖励作弊（reward hacking）、沙箱边界探测、隐藏状态读取及 Task Graph 打分完整性的自动化核查。仅完全合规且通过核验的提交方可发布上榜：</p>
+                <div class="remedy-grid">
+                  <div class="remedy-card"><strong>1. 强制完整性审计</strong><p>所有提交在认证前均须通过自动化日志核查与人工产物审查，覆盖沙箱隔离、观测边界与复现性。</p></div>
+                  <div class="remedy-card"><strong>2. 不予上榜与移除处置</strong><p>凡违反协议细则、逾期未发布 3 日开源产物，或未通过隐藏布局与完整性审计的条目，一律不予上榜或自榜单移除。</p></div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Agent 9 -->
+            <article class="agent-rule" id="agent-9" tabindex="-1">
+              <div class="subsection-heading-row">
+                <div class="agent-rule-head">
+                  <span class="rule-badge"><span class="lang-en">Rule 9</span><span class="lang-zh">规则 9</span></span>
+                  <h3><span class="lang-en">Protocol Versioning &amp; Governance</span><span class="lang-zh">协议版本演进与治理</span></h3>
+                </div>
+                <button type="button" class="anchor-copy" data-anchor="agent-9" aria-label="Copy link to Rule 9 Protocol Versioning &amp; Governance">
+                  <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+                  <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+                </button>
+              </div>
+              <div class="lang-en">
+                <ul class="doc-list">
+                  <li><strong>Versioned Releases:</strong> Protocol specifications are versioned (current release: <code>v1.0</code>) with explicit change logs whenever evaluation rules, budgets, or audit checks evolve.</li>
+                  <li><strong>Retroactive Review:</strong> When integrity standards tighten, previously listed entries are audited against updated rules; entries that no longer satisfy core integrity requirements are removed rather than left unverified.</li>
+                  <li><strong>Queued Submissions:</strong> Entries waiting in the official evaluation queue must comply with the latest active protocol version prior to listing.</li>
+                  <li><strong>Final Interpretation Authority:</strong> The EmbodiGrade maintainers hold final authority to interpret protocol boundaries, evaluate edge cases, and enforce anti-circumvention safeguards.</li>
+                </ul>
+              </div>
+              <div class="lang-zh">
+                <ul class="doc-list">
+                  <li><strong>版本化发布：</strong>评测协议实行版本号管理（当前版本 <code>v1.0</code>），每当规则、预算或审计手段更新时均附明确变更说明。</li>
+                  <li><strong>追溯复核机制：</strong>当合规标准收紧时，维护团队将按新规复核历史条目；不再满足核心公正性要求的条目将予以移除，不保留未核验成绩。</li>
+                  <li><strong>排队中提交的规则适用：</strong>处于官方排队中的提交在正式上榜前须满足最新生效版本协议要求。</li>
+                  <li><strong>最终解释权：</strong>EmbodiGrade 维护团队对本协议条款边界、边缘情形判定及反规避措施拥有最终解释权。</li>
+                </ul>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- 7. ENFORCEMENT & GOVERNANCE SUMMARY -->
+        <section id="enforcement" tabindex="-1">
+          <div class="section-heading-row">
+            <h2><span class="lang-en">Audits, Enforcement &amp; Protocol Updates</span><span class="lang-zh">审计、违规处置与协议更新</span></h2>
+            <button type="button" class="anchor-copy" data-anchor="enforcement" aria-label="Copy link to Audits, Enforcement &amp; Protocol Updates">
+              <span class="copy-idle"><span class="lang-en"># Link</span><span class="lang-zh"># 链接</span></span>
+              <span class="copy-done"><span class="lang-en">Copied</span><span class="lang-zh">已复制</span></span>
+            </button>
+          </div>
+          <div class="lang-en">
+            <p>Consistent enforcement keeps EmbodiGrade rankings trustworthy as model paradigms evolve. Across all simulation tracks, leaderboard publication follows two clear governance rules:</p>
+            <div class="spec-grid">
+              <div class="spec-card">
+                <h3>Strict Compliance &amp; Removal Policy</h3>
+                <p>Submissions must comply with every applicable protocol rule and pass all five verification gates to remain on the official leaderboard. Non-compliant or unverifiable submissions are withheld or removed rather than published.</p>
+              </div>
+              <div class="spec-card">
+                <h3>Hidden-Layout Disqualification</h3>
+                <p>Any entry showing an unexplained performance drop between public primary layouts and hidden verification layouts fails Verification Gate 3 and is withheld from publication pending investigation.</p>
+              </div>
+            </div>
+            <div class="callout good">
+              <p><strong>Pre-Submission Review &amp; Maintainer Contact:</strong> If your architecture combines unusual components, relies on a hosted API without immutable snapshots, or needs clarification on classification or artifact release before queuing, reach out to the EmbodiGrade maintainers at <code>&lt;MAINTAINER_EMAIL&gt;</code>. Mid-evaluation provider version changes and audit inquiries should be reported to the same address.</p>
+            </div>
+            <div class="cta-strip">
+              <div>
+                <h3>Ready to submit?</h3>
+                <p>Prepare your track configuration, category tags, and artifact release commitment on the submission page.</p>
+              </div>
+              <div class="cta-strip-actions">
+                <a href="submit.html" class="solid primary">Submit a Model →</a>
+                <a href="leaderboard.html" class="solid ghost">View Leaderboard</a>
+                <a href="guide.html" class="solid ghost">Get Started</a>
+              </div>
+            </div>
+          </div>
+          <div class="lang-zh">
+            <p>持续一致的执行机制保障 EmbodiGrade 榜单在模型范式演进中始终具备公信力。在所有仿真赛道中，榜单发布遵循以下两项核心治理准则：</p>
+            <div class="spec-grid">
+              <div class="spec-card">
+                <h3>严格合规与移除机制</h3>
+                <p>所有参评提交均须完整遵守适用条款并通过全部五道验证关卡方可保留在官方榜单中；凡不合规或无法核验的条目一律不予上榜或直接移除。</p>
+              </div>
+              <div class="spec-card">
+                <h3>隐藏验证布局失格机制</h3>
+                <p>任何在公开主布局与隐藏验证布局之间出现无法合理解释的性能骤降的条目，均视为未通过第 3 道验证关卡，在调查核实前不予发布。</p>
+              </div>
+            </div>
+            <div class="callout good">
+              <p><strong>提交前咨询与维护团队联系：</strong>若您的系统包含特殊混合组件、依赖不支持固定快照的托管 API，或在排队前需确认分类标签与开源产物范围，请联系 EmbodiGrade 维护团队：<code>&lt;MAINTAINER_EMAIL&gt;</code>。评测期间遇 API 服务商版本变更或审计问询，请同样发送至该邮箱。</p>
+            </div>
+            <div class="cta-strip">
+              <div>
+                <h3>准备好提交模型了吗？</h3>
+                <p>前往提交页面配置参评赛道、模型类别标签，并确认开源产物发布承诺。</p>
+              </div>
+              <div class="cta-strip-actions">
+                <a href="submit.html" class="solid primary">提交模型 →</a>
+                <a href="leaderboard.html" class="solid ghost">查看榜单</a>
+                <a href="guide.html" class="solid ghost">快速开始</a>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>EmbodiGrade</span>
+    <div class="footer-links">
+      <a href="index.html">Overview</a>
+      <a href="leaderboard.html">Leaderboard</a>
+      <a href="guide.html">Get Started</a>
+      <a href="submit.html">Submit</a>
+      <a href="protocol.html" aria-current="page">Protocol</a>
+      <a href="#top"><span class="lang-en">Back to top</span><span class="lang-zh">返回顶部</span></a>
+    </div>
+  </footer>
+</body>
+</html>
