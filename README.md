@@ -15,7 +15,9 @@
 
 <p align="center"><a href="#quick-start">🚀&nbsp;Quick&nbsp;Start</a> · <a href="#download">📦&nbsp;Download</a> · <a href="#evaluation">📊&nbsp;Evaluation</a> · <a href="#roadmap">🗺️&nbsp;Roadmap</a> · <a href="#citation">📝&nbsp;Citation</a></p>
 
-## Benchmark
+<a id="benchmark"></a>
+
+## 🤖 Benchmark
 
 | Track | What the Model Gets | Task Coverage |
 | --- | --- | --- |
@@ -69,7 +71,9 @@ The RoboSyth pipeline builds a scene and scoring graph from a request, records a
 
 </details>
 
-## Installation
+<a id="installation"></a>
+
+## ⚙️ Installation
 
 Choose a branch before running commands. Use Bash on Linux x86-64 with `uv`. Run each example from the root of its own checkout. The [project skill](https://github.com/meituan-longcat/EmbodiGrade/blob/master/.agent/skills/embodigrade/SKILL.md) helps coding agents check the branch and follow either workflow.
 
@@ -127,8 +131,9 @@ Closed-loop evaluation uses PhysX and requires an NVIDIA RTX GPU and compatible 
 </details>
 
 <a id="data-and-weight-downloads"></a>
+<a id="download"></a>
 
-## Download
+## 📦 Download
 
 Choose the packages you need from [Hugging Face](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade). Follow the installation guide for each package to copy its contents into the correct checkout. Download outside the code directory to preserve documentation and images. **Model checkpoints are separate.**
 
@@ -171,7 +176,9 @@ Watch the same moment in real-robot episode 737 from [overhead](https://huggingf
 
 The Few-Shot branch supports [11 policies](https://github.com/meituan-longcat/EmbodiGrade/blob/few-shot/policy/README.md#model-packages). Each has a training script, a serving script and a locked environment. Obtain the required base model and tokenizer for training. For evaluation, [start the policy](#deploy-a-policy) with `policy/<model>/serve.sh`. Supply your checkpoint path and the matching normalization files.
 
-## Quick Start
+<a id="quick-start"></a>
+
+## 🚀 Quick Start
 
 Complete [installation](#installation) and [download](#download) for your track first.
 
@@ -242,7 +249,9 @@ identity=(--model Pi_05 --checkpoint-id "$CHECKPOINT_ID" --normalization-id "sha
 
 </details>
 
-## Training
+<a id="training"></a>
+
+## 🏋️ Training
 
 On `few-shot`, choose the training split that matches your robot. Dual-YAM uses 10 demonstrations per task in simulation. ARX X5 uses 5 recorded demonstrations per task. Both workflows select, convert and train offline.
 
@@ -273,7 +282,9 @@ For [Dual-YAM deployment](https://github.com/meituan-longcat/EmbodiGrade/blob/fe
 
 </details>
 
-## Evaluation
+<a id="evaluation"></a>
+
+## 📊 Evaluation
 
 <a id="zero-shot-evaluation-with-newton"></a>
 
@@ -379,7 +390,9 @@ A robot that never moves can score 100 for safety and still fail the task.
 - **Mean Absolute Error (MAE) ↓** gives each motion segment equal weight.
 - **Inertia-Weighted Displacement Error (IWDE) ↓** gives more weight to segments where the expert changes speed or direction, such as stopping to grasp a cup or tilting it to pour.
 
-## Benchmark Results
+<a id="benchmark-results"></a>
+
+## 🏆 Benchmark Results
 
 ### Zero-Shot results
 
@@ -427,7 +440,9 @@ Report the Git revision, training selection hash, checkpoint and normalization I
 
 </details>
 
-## Roadmap
+<a id="roadmap"></a>
+
+## 🗺️ Roadmap
 
 - [ ] Repeat Zero-Shot trials. Run each model on each task independently several times. Report single-trial success and `pass@k`, the probability of at least one success in *k* attempts.
 - [ ] Open-source the 50 Mobile Manipulation tasks. Publish the scenes, instructions and scoring rubrics.
@@ -435,7 +450,9 @@ Report the Git revision, training selection hash, checkpoint and normalization I
 - [ ] Release the Zero-Shot safety scoring code. Publish the evaluator for the nine incident types used in the paper.
 - [ ] Publish the in-context learning (ICL) leaderboard.
 
-## Citation
+<a id="citation"></a>
+
+## 📝 Citation
 
 If you use EmbodiGrade, please cite the manuscript below. The [citation file](https://github.com/meituan-longcat/EmbodiGrade/blob/master/CITATION.cff) includes the same authors in paper order. Report the branch, Git revision and resource release used in your experiments.
 
@@ -460,6 +477,8 @@ The [MIT License](https://github.com/meituan-longcat/EmbodiGrade/blob/master/LIC
 
 The [task suites](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade/blob/main/bench/suites/DATA_LICENSE.md), [recordings](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade/blob/main/datasets/DATA_LICENSE.md) and [simulation assets](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade/blob/main/assets/DATA_LICENSE.md) include separate terms and attribution files. Keep these with the corresponding packages.
 
-## Acknowledgements
+<a id="acknowledgements"></a>
+
+## 🙏 Acknowledgements
 
 We thank the task authors, demonstration operators, reviewers and policy teams, together with the I2RT Robotics, Newton, Warp, MuJoCo, OpenUSD, Isaac Lab, XPolicyLab and LeRobot communities. See the [Zero-Shot credits](https://github.com/meituan-longcat/EmbodiGrade/blob/master/ACKNOWLEDGEMENTS.md) and [Few-Shot credits](https://github.com/meituan-longcat/EmbodiGrade/blob/few-shot/ACKNOWLEDGEMENTS.md) for individual contributions.
