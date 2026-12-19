@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="assets/images/embodigrade.png" width="100%" alt="EmbodiGrade. Before embodied AI gets to work, give it a GRADE! Benchmarking Embodied Generalization from Lab Skills to Real-World Works. GRADE stands for Generalization Readiness Assessment for Deployable Embodied Intelligence.">
+  <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/embodigrade.webp?v=261c6bce" width="100%" alt="EmbodiGrade. Before embodied AI gets to work, give it a GRADE! Benchmarking Embodied Generalization from Lab Skills to Real-World Works. GRADE stands for Generalization Readiness Assessment for Deployable Embodied Intelligence.">
 </p>
 
 <p align="center">
-  <a href="https://meituan-longcat.github.io/EmbodiGrade"><img src="assets/images/embodigrade-mark.svg" width="18" height="18" alt="">&nbsp;<strong>Website</strong></a> ·
+  <a href="https://meituan-longcat.github.io/EmbodiGrade/"><img src="https://img.shields.io/badge/Website-EmbodiGrade-FB8C2E?style=flat&amp;logo=googlechrome&amp;logoColor=white" alt="Website: EmbodiGrade"></a> ·
   <a href="https://raw.githubusercontent.com/meituan-longcat/EmbodiGrade/master/assets/EmbodiGrade.pdf"><strong>📄&nbsp;Paper</strong></a> ·
   <a href="https://github.com/meituan-longcat/EmbodiGrade/tree/master"><strong>🧠&nbsp;Zero-Shot</strong></a> ·
   <a href="https://github.com/meituan-longcat/EmbodiGrade/tree/few-shot"><strong>🎯&nbsp;Few-Shot</strong></a> ·
@@ -15,7 +15,7 @@
 
 **If a robot can pick up a cup, can it serve tea and cake for two?** EmbodiGrade tests whether robots can graduate from lab skills to real work. Here, that means pouring the tea, setting out the cake and serving both guests without spilling.
 
-[![EmbodiGrade tasks, generalization dimensions and results for both evaluation tracks](assets/images/teaser.png)](assets/images/teaser.png)
+![EmbodiGrade tasks, generalization dimensions and results for both evaluation tracks](https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/teaser.webp?v=be946f6b)
 
 ## Benchmark
 
