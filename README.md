@@ -3,19 +3,17 @@
 </p>
 
 <p align="center">
-  <a href="https://meituan-longcat.github.io/EmbodiGrade/"><img src="https://img.shields.io/badge/Website-EmbodiGrade-FB8C2E?style=flat&amp;logo=googlechrome&amp;logoColor=white" alt="Website: EmbodiGrade"></a> ·
+  <a href="https://meituan-longcat.github.io/EmbodiGrade/"><img src="assets/images/embodigrade-mark.svg" width="18" height="18" alt="">&nbsp;<strong>Website</strong></a> ·
   <a href="https://raw.githubusercontent.com/meituan-longcat/EmbodiGrade/master/assets/EmbodiGrade.pdf"><strong>📄&nbsp;Paper</strong></a> ·
-  <a href="https://github.com/meituan-longcat/EmbodiGrade/tree/master"><strong>🧠&nbsp;Zero-Shot</strong></a> ·
-  <a href="https://github.com/meituan-longcat/EmbodiGrade/tree/few-shot"><strong>🎯&nbsp;Few-Shot</strong></a> ·
   <a href="https://huggingface.co/datasets/meituan-longcat/EmbodiGrade"><strong>🤗&nbsp;Hugging&nbsp;Face</strong></a> ·
-  <a href="#benchmark-results"><strong>🏆&nbsp;Results</strong></a>
+  <a href="#benchmark-results"><strong>🏆&nbsp;Leaderboard</strong></a>
 </p>
-
-<p align="center"><a href="#quick-start">🚀&nbsp;Quick&nbsp;Start</a> · <a href="#download">📦&nbsp;Download</a> · <a href="#evaluation">📊&nbsp;Evaluation</a> · <a href="#roadmap">🗺️&nbsp;Roadmap</a> · <a href="#citation">📝&nbsp;Citation</a></p>
 
 **If a robot can pick up a cup, can it serve tea and cake for two?** EmbodiGrade tests whether robots can graduate from lab skills to real work. Here, that means pouring the tea, setting out the cake and serving both guests without spilling.
 
 ![EmbodiGrade tasks, generalization dimensions and results for both evaluation tracks](https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/teaser.webp?v=be946f6b)
+
+<p align="center"><a href="#quick-start">🚀&nbsp;Quick&nbsp;Start</a> · <a href="#download">📦&nbsp;Download</a> · <a href="#evaluation">📊&nbsp;Evaluation</a> · <a href="#roadmap">🗺️&nbsp;Roadmap</a> · <a href="#citation">📝&nbsp;Citation</a></p>
 
 ## Benchmark
 
