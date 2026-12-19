@@ -1,0 +1,71 @@
+{
+  "model": "OpenWAM",
+  "epoch": 3,
+  "optimizer_updates": 7347,
+  "verification": "sample",
+  "files": {
+    "checkpoint_step_58758.safetensors": {
+      "size": 24813767464,
+      "method": "sha256-three-8MiB-windows",
+      "digest": "8d1ba57767f3cb1e25d8e2d7c59d1be83977d047a1b19a0a054bba9388d8b92a"
+    },
+    "config.yaml": {
+      "size": 4079,
+      "method": "sha256",
+      "digest": "55286a7a9395d5851a1584f54b3c4fd96e5c9e22c9747202806eda22b4d4da12"
+    },
+    "normalization_stats.npy": {
+      "size": 302318,
+      "method": "sha256",
+      "digest": "a9928acc18c72e4e92a942a6c277f1646977b211d12685c0046366876435c9ea"
+    },
+    "tokenizer/google/umt5-xxl/special_tokens_map.json": {
+      "size": 6623,
+      "method": "sha256",
+      "digest": "7b8a9f5040adb67b5805abdfd42c1f8d0f3d0e711f10726580eb3789cd0ad61d"
+    },
+    "tokenizer/google/umt5-xxl/spiece.model": {
+      "size": 4548313,
+      "method": "sha256",
+      "digest": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458"
+    },
+    "tokenizer/google/umt5-xxl/tokenizer.json": {
+      "size": 16837417,
+      "method": "sha256",
+      "digest": "6e197b4d3dbd71da14b4eb255f4fa91c9c1f2068b20a2de2472967ca3d22602b"
+    },
+    "tokenizer/google/umt5-xxl/tokenizer_config.json": {
+      "size": 61728,
+      "method": "sha256",
+      "digest": "ed9a3a8b0faa71a70a32847e0435fe036e6e112d4df4edb7bb48a921e344dc05"
+    },
+    "run_config.json": {
+      "size": 12096,
+      "method": "sha256",
+      "digest": "bad6342bfb0b4ff743f4f80e5a05c735e58fcce54ab8d77bf21dbe2ecd052495"
+    },
+    "trainer_state.json": {
+      "size": 52,
+      "method": "sha256",
+      "digest": "ae1b67e09f900c29813d37d85cbd084ccb1c71f2ca0650ded80fc9482f5395af"
+    }
+  },
+  "native_micro_step": 58758,
+  "release_files": {
+    "config.yaml": {
+      "size": 3444,
+      "method": "sha256",
+      "digest": "6abbc6121ddc046de8e02acfd775ec583a17c4ff78ba023a587e0e92a51a287b"
+    },
+    "run_config.json": {
+      "size": 7456,
+      "method": "sha256",
+      "digest": "ecd3cc8d193bf07a8c5c60940d9f75d84d1a26109aaa740cfe324eb8c84b9190"
+    },
+    "normalization_stats.npy": {
+      "size": 246981,
+      "method": "sha256",
+      "digest": "101a0fe92cfe8d76c5fc4fb514afa033d7907d97f4c0447a85b68456188dbc83"
+    }
+  }
+}

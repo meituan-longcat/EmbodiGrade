@@ -1,0 +1,7 @@
+src/vpp2/cli.py
+src/vpp2/datasets/lerobot/critical_phase_dataset.py
+src/vpp2/datasets/lerobot/video_event_dataset.py
+src/vpp2/runtime.py
+src/vpp2/trainer.py
+src/vpp2/utils/samplers.py
+src/vpp2/utils/training_profiler.py

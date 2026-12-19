@@ -1,0 +1,45 @@
+cff-version: 1.2.0
+type: software
+title: "EmbodiGrade: Few-Shot Robot Manipulation Benchmark"
+message: "Please cite the EmbodiGrade manuscript and report the Git revision, resource release and evaluation protocol used in your study."
+authors:
+  - name: "EmbodiGrade Contributors"
+abstract: >-
+  The Few-Shot track measures policy generalization after training on expert demonstrations, with open-loop prediction and closed-loop robot manipulation in simulation.
+keywords:
+  - embodied intelligence
+  - robot manipulation
+  - generalization
+  - few-shot learning
+license: MIT
+repository-code: "https://github.com/meituan-longcat/EmbodiGrade"
+preferred-citation:
+  type: unpublished
+  title: "EmbodiGrade: Benchmarking Embodied Generalization from Lab Skills to Real-World Works"
+  authors:
+    - family-names: "Yang"
+      given-names: "Heqing"
+    - family-names: "Yi"
+      given-names: "Yang"
+    - family-names: "Bai"
+      given-names: "Zitong"
+    - family-names: "Yin"
+      given-names: "Xuanyu"
+    - family-names: "Chen"
+      given-names: "Fengjiao"
+    - family-names: "Tang"
+      given-names: "Zhe"
+    - family-names: "Lv"
+      given-names: "Qi"
+    - family-names: "Niu"
+      given-names: "Minzhe"
+    - family-names: "Wang"
+      given-names: "Ziwen"
+    - family-names: "Cao"
+      given-names: "Xuezhi"
+    - family-names: "Huang"
+      given-names: "Linjiang"
+    - family-names: "Liu"
+      given-names: "Si"
+  year: 2026
+  notes: "Heqing Yang, Yang Yi, Zitong Bai, and Xuanyu Yin contributed equally."

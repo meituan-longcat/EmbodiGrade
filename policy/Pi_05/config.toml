@@ -1,0 +1,49 @@
+[selection]
+dataset_version = "dual-yam-sim"
+shots_per_task = 10
+sampling_seed = 0
+
+[arx_x5]
+dataset_version = "arx-x5-real"
+shots_per_task = 5
+sampling_seed = 0
+steps = 3010
+save_interval = 301
+warmup_steps = 301
+
+[native]
+revision = "1309693eb9ddf38f84ca5c0a511430426e2c5267"
+
+[pi05]
+config_name = "pi05_base_aloha_full_sim_arx-x5_seed_0"
+robot = "dual_yam"
+action_space = "joint"
+robot_action_dim = 14
+action_horizon = 50
+cameras = ["cam_high", "cam_left_wrist", "cam_right_wrist"]
+
+[optimizer]
+seed = 0
+global_batch = 256
+micro_batch = 32
+data_parallel_replicas = 8
+gradient_accumulation = 1
+fsdp_devices = 1
+steps = 24510
+save_interval = 2451
+keep_period = 1
+num_workers = 16
+ema_decay = 0.99
+
+[optimizer.schedule]
+warmup_steps = 1000
+peak_lr = 0.000025
+decay_steps = 30000
+decay_lr = 0.0000025
+
+[optimizer.adamw]
+b1 = 0.9
+b2 = 0.95
+eps = 0.00000001
+weight_decay = 0.0000000001
+clip_gradient_norm = 1.0

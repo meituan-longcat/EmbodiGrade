@@ -1,0 +1,28 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "VPP2",
+  "runner": "bash",
+  "entry": "scripts/train.sh",
+  "argv": [
+    "--config",
+    "{config}",
+    "data.train.video_root={dataset}",
+    "data.train.metadata_path={metadata}",
+    "data.train.processor.pretrained_norm_stats={normalization}",
+    "paths.video_init={weights}",
+    "model.dit_checkpoint_path={weights}",
+    "paths.action_init={action_init}",
+    "model.action_dit_pretrained_path={action_init}",
+    "output_dir={output}",
+    "resume={initial_state}"
+  ],
+  "env": {
+    "VPP2_TRAIN_MODULE": "vpp2.cli",
+    "VPP2_ACCELERATE_CONFIG": "{accelerate_config}",
+    "NNODES": "{nodes}",
+    "NPROC_PER_NODE": "{gpu_count}",
+    "NODE_RANK": "{node_rank}",
+    "MASTER_ADDR": "{master_addr}",
+    "MASTER_PORT": "{master_port}"
+  }
+}

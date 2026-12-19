@@ -1,0 +1,476 @@
+{
+  "schema": "embodigrade-sim-sft-models/1",
+  "dataset_protocol": "dual-yam-sim",
+  "historical_shots": 10,
+  "historical_tasks": 95,
+  "historical_episodes": 950,
+  "historical_frames": 627702,
+  "evaluation_source_revision": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661",
+  "models": {
+    "Pi_0": {
+      "trainer": "OpenPI JAX",
+      "data_format": "LeRobot v2.1, 14D joint",
+      "native_entries": [
+        "policy/Pi_0/workflow.py",
+        "policy/Pi_0/runtime/XPolicyLab/policy/Pi_0/openpi/scripts/train.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 50,
+      "e1_e2_e3_optimizer_updates": [
+        2451,
+        4902,
+        7353
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "2450",
+        "4901",
+        "7352"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 256,
+        "micro_batch": 64,
+        "data_parallel_replicas": 4,
+        "accumulation": 1,
+        "fsdp_devices": 2,
+        "seed": 0,
+        "optimizer_updates": 24510,
+        "save_interval": 2451,
+        "lr": 2.5e-05,
+        "warmup_steps": 1000,
+        "decay_steps": 30000,
+        "min_lr": 2.5e-06,
+        "config_name": "pi0_base_aloha_full_sim_arx-x5_seed_0"
+      },
+      "historical_configs": {
+        "Pi_0/run_config.json": "a1831604fe44bffdfe78f98dd66df49ccbacc4988c1da685c86241fcc517ca1a",
+        "Pi_0/training_config.json": "fd0a1d16a5ff0bce118e149da0db550813b2e1b4818f703b1c707731e946b46b",
+        "Pi_0/finalize.json": "10439ebd0c28accce982057d2f9beb33d4ab021d495373fed919e21e9967cd23"
+      },
+      "training_code_provenance": {
+        "archived_source_revision": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+        "archived_source_dirty": true
+      },
+      "launch_route": "external_recipe"
+    },
+    "Pi_05": {
+      "trainer": "OpenPI JAX",
+      "data_format": "LeRobot v2.1, 14D joint",
+      "native_entries": [
+        "policy/Pi_05/convert.py",
+        "policy/Pi_05/optimize.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 50,
+      "e1_e2_e3_optimizer_updates": [
+        2451,
+        4902,
+        7353
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "2451",
+        "4902",
+        "7353"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 256,
+        "micro_batch": 32,
+        "data_parallel_replicas": 8,
+        "accumulation": 1,
+        "fsdp_devices": 1,
+        "seed": 0,
+        "optimizer_updates": 24510,
+        "save_interval": 2451,
+        "lr": 2.5e-05,
+        "warmup_steps": 1000,
+        "decay_steps": 30000,
+        "min_lr": 2.5e-06
+      },
+      "historical_configs": {
+        "Pi_05/run_config.json": "cad6be6f8d6e215da7300f3ec93a7ffdda813fb8f675e78667a1398e73c4ebcb",
+        "Pi_05/training_config.json": "ec2ae1a8a2f9611274c0770253929dbdcc65d635cfcb27046012670d3a8e14a4",
+        "Pi_05/finalize.json": "a743c59ee3f5cee306d5eaf2fdbe16e9b002aa7ba29bd626ab8f8c062e9aea05"
+      },
+      "training_code_provenance": {
+        "archived_source_revision": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+        "archived_source_dirty": true
+      },
+      "launch_route": "pi05"
+    },
+    "InternVLA_A1_5": {
+      "trainer": "InternVLA-A1.5 LeRobot/Torch",
+      "data_format": "native converted LeRobot v3, 14D joint; VQA and video branches",
+      "native_entries": [
+        "policy/InternVLA_A1_5/runtime/XPolicyLab/policy/InternVLA_A1_5/internvla_a1_5/src/lerobot/scripts/lerobot_train.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 50,
+      "e1_e2_e3_optimizer_updates": [
+        1226,
+        2452,
+        3678
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "001226/pretrained_model",
+        "002452/pretrained_model",
+        "003678/pretrained_model"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 512,
+        "micro_batch": 8,
+        "accumulation": 8,
+        "seed": 42,
+        "optimizer_updates": 12260,
+        "save_interval": 1226,
+        "lr": 0.0001,
+        "warmup_steps": 2000,
+        "decay_steps": 60000,
+        "min_lr": 1e-05,
+        "dtype": "bfloat16",
+        "freeze_wan_dit": true,
+        "freeze_learnable_tokens": true,
+        "enable_vqa_loss": true,
+        "video_loss_weight": 1.0
+      },
+      "historical_configs": {
+        "InternVLA_A1_5/v12_run_contract.json": "729fc4f92a61bc0c14999a4337d74062afc944204910ac790e6a5447f79bde4e",
+        "InternVLA_A1_5/checkpoints/003678/pretrained_model/train_config.json": "7405c5b02c9ca0816a1baa5e4f0461c4c085acb27bbe8725917aa5a9c3e31a46"
+      },
+      "training_code_provenance": {
+        "archived_source_revision": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+        "archived_source_dirty": true
+      },
+      "launch_route": "external_recipe"
+    },
+    "GR00T_N17": {
+      "trainer": "GR00T-N1.7 native Transformers/DeepSpeed",
+      "data_format": "native LeRobot v2, 14D joint; Cosmos model assets",
+      "native_entries": [
+        "policy/GR00T_N17/runtime/XPolicyLab/policy/GR00T_N17/gr00t_n17/gr00t/experiment/launch_finetune.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 16,
+      "e1_e2_e3_optimizer_updates": [
+        959,
+        1918,
+        2877
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "checkpoint-959",
+        "checkpoint-1918",
+        "checkpoint-2877"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 640,
+        "micro_batch": 80,
+        "accumulation": 1,
+        "seed": 42,
+        "optimizer_updates": 9590,
+        "save_interval": 959,
+        "lr": 0.0001,
+        "warmup_ratio": 0.05,
+        "weight_decay": 1e-05,
+        "model_action_horizon": 40,
+        "training_action_window": 16,
+        "deepspeed_stage": 2
+      },
+      "historical_configs": {
+        "GR00T_N17/v12_run_contract.json": "1f2a544294a62ea0bb45e93b13c9f6e1214263b8ca114d03a1ccd9a70978a4bc",
+        "GR00T_N17/experiment_cfg/config.yaml": "881a68171cc2097e7aaec654ccfbb3229d0eb669fef856d6df0db7155d3113f2",
+        "GR00T_N17/experiment_cfg/conf.yaml": "919c351e79f7cf2838a4408b30bb79f329f30069d1c2d8c2d6898067cfcf9b9c"
+      },
+      "training_code_provenance": {
+        "archived_source_revision": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+        "archived_source_dirty": true
+      },
+      "launch_route": "external_recipe"
+    },
+    "Xiaomi_Robotics_1": {
+      "trainer": "Xiaomi Robotics XR-1 native Mibot/Lightning",
+      "data_format": "native Mibot, 16D EE; quaternion reframe and exact final tail",
+      "native_entries": [
+        "policy/Xiaomi_Robotics_1/runtime/XPolicyLab/policy/Xiaomi_Robotics_1/xiaomi_robotics_1/xr1/embodigrade_train.sh"
+      ],
+      "action_type": "ee",
+      "action_dim": 16,
+      "native_action_horizon": 30,
+      "e1_e2_e3_optimizer_updates": [
+        2452,
+        4904,
+        7356
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "epoch_01_step_00002452.ckpt",
+        "epoch_02_step_00004904.ckpt",
+        "epoch_03_step_00007356.ckpt"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 256,
+        "micro_batch": 8,
+        "accumulation": 4,
+        "seed": 42,
+        "optimizer_updates": 24520,
+        "full_updates": 24519,
+        "tail_samples": 156,
+        "tail_micro_batch": 5,
+        "tail_accumulation": 4,
+        "lr": 1e-05,
+        "warmup_steps": 500,
+        "decay_steps": 60000,
+        "min_lr": 5e-07
+      },
+      "historical_configs": {
+        "Xiaomi_Robotics_1/xpolicy_v12_contract.json": "7798bc0f1075c05932e42daca0eea60337a8785c3a3ce03de25e4fb96641c98a",
+        "Xiaomi_Robotics_1/project_xr1/DualYam_sim-native_base_v12_e10_epoch-dual_yam-ee-42/config.yaml": "3340a58285759be172cc94fe226d34278b895fb7745fb84ebd161801665ba889"
+      },
+      "training_code_provenance": {
+        "archived_source_revision": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+        "archived_source_dirty": true
+      },
+      "launch_route": "external_recipe"
+    },
+    "LingBot_VLA": {
+      "trainer": "LingBot-VLA FSDP/Torch",
+      "data_format": "native 14D joint dataset and RGB-v4b robot mapping",
+      "native_entries": [
+        "policy/LingBot_VLA/runtime/XPolicyLab/policy/LingBot_VLA/lingbot_vla/tasks/vla/train_lingbotvla.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 50,
+      "e1_e2_e3_optimizer_updates": [
+        2451,
+        4902,
+        7353
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "hf_ckpt",
+        "hf_ckpt",
+        "checkpoint"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 256,
+        "micro_batch": 8,
+        "accumulation": 4,
+        "seed": 42,
+        "optimizer_updates": 24510,
+        "save_interval": 2451,
+        "lr": 0.0001,
+        "weight_decay": 0.0,
+        "upstream_commit": "ec2ac2ec9dd3aa8a8be9312040d472b08a7dd9c1"
+      },
+      "historical_configs": {
+        "LingBot_VLA/run_config.json": "cd86b7cd3bf098b8c7cb4ee8a5816d943c58096083441dbd539b4a54c3397114",
+        "LingBot_VLA/lingbotvla_cli.source_hl.yaml": "b15a21beb02f7b7586bdc0c36bad36e404860f91f5b1a37334b88246e728fce6"
+      },
+      "launch_route": "included_recipe",
+      "recipe": "recipe.json"
+    },
+    "G05": {
+      "trainer": "G05 native Hydra/Torch",
+      "data_format": "native 14D joint dataset, rank-aligned windows and native action statistics",
+      "native_entries": [
+        "policy/G05/worker.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 16,
+      "e1_e2_e3_optimizer_updates": [
+        4904,
+        9808,
+        14712
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "step_4904.pt",
+        "step_9808.pt",
+        "step_14712.pt"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 128,
+        "micro_batch": 4,
+        "accumulation": 4,
+        "seed": 7,
+        "optimizer_updates": 49040,
+        "save_interval": 4904,
+        "lr": 4e-05,
+        "warmup_steps": 500,
+        "warmup_ratio": 0.05,
+        "weight_decay": 0.01,
+        "native_revision": "89f2322b4ad016e192437adc1a2c253b05bab246"
+      },
+      "historical_configs": {
+        "G05/run_config.json": "4b40aa953e2c33eea4a1f1449426cb762498c825154c8e0d3a6417b69ade052e",
+        "G05/.hydra/config.yaml": "ca762efa18159d88d20f4bc36851d4761368be04d41cf9939aa3a3d47dd87fe6"
+      },
+      "launch_route": "external_recipe"
+    },
+    "Hy_Embodied_05_VLA": {
+      "trainer": "Hy-VLA native Hydra/Accelerate/DeepSpeed",
+      "data_format": "native EE16 UMI transforms and frame history",
+      "native_entries": [
+        "policy/Hy_Embodied_05_VLA/runtime/XPolicyLab/policy/Hy_Embodied_05_VLA/native_hy/hy_vla/train.py"
+      ],
+      "action_type": "ee",
+      "action_dim": 16,
+      "native_action_horizon": 25,
+      "e1_e2_e3_optimizer_updates": [
+        4904,
+        9808,
+        14712
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "4903/model",
+        "9807/model",
+        "14711/model"
+      ],
+      "settings": {
+        "world_size": 16,
+        "global_batch": 128,
+        "micro_batch": 8,
+        "accumulation": 1,
+        "seed": 42,
+        "optimizer_updates": 49040,
+        "save_interval": 4904,
+        "lr": 5e-05,
+        "warmup_steps": 1000,
+        "decay_steps": 150000,
+        "min_lr": 5e-06,
+        "base_revision": "3f53d1f8d2bc587c523cfdc9f1041ceee42c2524"
+      },
+      "historical_configs": {
+        "Hy_Embodied_05_VLA/.hydra/config.yaml": "dcf508e2d33313e4a14bb786375b0cd5a47a64b016418ec37774cbdee7162dc8",
+        "Hy_Embodied_05_VLA/14711/RESUME_COMPLETE.json": "29dd082b0a5f803793984c9b34817e5295df4724d039d0a448adc8dc0017af48"
+      },
+      "launch_route": "included_recipe",
+      "recipe": "recipe.json"
+    },
+    "StarVLA": {
+      "trainer": "StarVLA native Accelerate",
+      "data_format": "LeRobot v2.1 modality metadata, 14D joint",
+      "native_entries": [
+        "policy/StarVLA/runtime/XPolicyLab/policy/starVLA/source_starvla/starVLA/training/train_starvla.py"
+      ],
+      "action_type": "joint",
+      "action_dim": 14,
+      "native_action_horizon": 50,
+      "e1_e2_e3_optimizer_updates": [
+        4904,
+        9808,
+        14712
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "steps_4904_pytorch_model.pt",
+        "steps_9808_pytorch_model.pt",
+        "steps_14712_pytorch_model.pt"
+      ],
+      "settings": {
+        "world_size": 8,
+        "micro_batch": 8,
+        "seed": 0,
+        "optimizer_updates": 14712,
+        "save_interval": 4904,
+        "warmup_steps": 736,
+        "min_lr": 5e-07,
+        "epochs_evaluated": 3,
+        "configured_accumulation": 1,
+        "launch_accumulation_override": 2,
+        "lr": 1e-05,
+        "action_head_lr": 0.0001
+      },
+      "historical_configs": {
+        "starVLA/config.full.yaml": "f8ba2963a8b0bb6478e39d1b5df716f98c14c37d0b78bbed472a949cc1d9f506",
+        "starVLA/launch.json": "c25e7cb0dc647624e5a7bf4d28ff808ff604ebb04d8b6627a3c9cd6e6b84846a"
+      },
+      "launch_route": "included_recipe",
+      "recipe": "recipe.json"
+    },
+    "OpenWAM": {
+      "trainer": "OpenWAM native Torch/DeepSpeed",
+      "data_format": "native EE16 full-command action, matching state and action normalization",
+      "native_entries": [
+        "policy/OpenWAM/runtime/XPolicyLab/policy/OpenWAM/sft/full_command_train_entry.py"
+      ],
+      "action_type": "ee",
+      "action_dim": 16,
+      "native_action_horizon": 32,
+      "e1_e2_e3_optimizer_updates": [
+        2449,
+        4898,
+        7347
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "checkpoint_step_19586.safetensors",
+        "checkpoint_step_39172.safetensors",
+        "checkpoint_step_58758.safetensors"
+      ],
+      "settings": {
+        "world_size": 8,
+        "global_batch": 256,
+        "micro_batch": 4,
+        "accumulation": 8,
+        "seed": 42,
+        "optimizer_updates": 24490,
+        "save_interval": 2449,
+        "lr": 0.0001,
+        "warmup_steps": 3000,
+        "decay_steps": 60000,
+        "weight_decay": 0.01,
+        "deepspeed_stage": 2
+      },
+      "historical_configs": {
+        "OpenWAM/run_config.json": "bad6342bfb0b4ff743f4f80e5a05c735e58fcce54ab8d77bf21dbe2ecd052495"
+      },
+      "launch_route": "external_recipe"
+    },
+    "VPP2": {
+      "trainer": "VPP2 native Hydra/Accelerate",
+      "data_format": "native EE16, multi-frame video conditioning",
+      "native_entries": [
+        "policy/VPP2/runtime/VPP2/scripts/train.sh"
+      ],
+      "action_type": "ee",
+      "action_dim": 16,
+      "native_action_horizon": 32,
+      "e1_e2_e3_optimizer_updates": [
+        2180,
+        4360,
+        6540
+      ],
+      "e1_e2_e3_checkpoint_names": [
+        "action.pt",
+        "action.pt",
+        "action.pt"
+      ],
+      "settings": {
+        "world_size": 32,
+        "global_batch": 288,
+        "micro_batch": 3,
+        "accumulation": 3,
+        "seed": 100008,
+        "optimizer_updates": 6540,
+        "save_every_steps": 200,
+        "lr": 0.0001,
+        "warmup_steps": 500,
+        "weight_decay": 0.01,
+        "epochs_evaluated": 3
+      },
+      "historical_configs": {
+        "VPP2/config.yaml": "0149c84369b981dd5a188a6ca956d1b63344b2ff0460246bf47944e8370e0319",
+        "VPP2/checkpoints/state/step_006540/COMPLETE.json": "c1717d8d8facddaa9e537e922dbf6f90a6ae500d0b0382d6aa29576de5931f9b"
+      },
+      "launch_route": "included_recipe",
+      "recipe": "recipe.json",
+      "recorded_resume_checkpoint": "step_005000"
+    }
+  }
+}

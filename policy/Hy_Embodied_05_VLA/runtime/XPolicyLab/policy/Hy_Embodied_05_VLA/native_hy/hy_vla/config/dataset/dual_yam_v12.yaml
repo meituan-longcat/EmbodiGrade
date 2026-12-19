@@ -1,0 +1,6 @@
+defaults:
+  - robodojo_hdf5
+
+# Same native RoboDojo recipe. Only the explicit source data contract changes:
+# targets are same-timestamp command EEF, state is measured observation EEF.
+use_action_eef: True

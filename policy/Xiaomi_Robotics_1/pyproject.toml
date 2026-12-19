@@ -1,0 +1,37 @@
+[project]
+name = "embodigrade-xiaomi-robotics-1-native"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "xiaomi-robotics-1",
+    "torch==2.8.0",
+    "torchvision==0.23.0",
+    "flash-attn==2.8.3",
+    "pyarrow",
+    "h5py>=3.8",
+    "scipy",
+    "imageio",
+    "tqdm",
+    # The launcher imports the bundled XPolicyLab source. MMEngine supplies cv2.
+    "msgpack>=1.0.8",
+    "msgpack-numpy>=0.4.8",
+    "opencv-python>=4.8,<5",
+    "pydantic>=2.5",
+    "PyYAML>=6",
+    "websockets>=14",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+xiaomi-robotics-1 = { path = "runtime/XPolicyLab/policy/Xiaomi_Robotics_1/xiaomi_robotics_1/xr1" }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

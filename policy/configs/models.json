@@ -1,0 +1,381 @@
+{
+  "G05": {
+    "action": "joint",
+    "closed": 16,
+    "open": 16,
+    "steps": [
+      4904,
+      9808,
+      14712
+    ],
+    "checkpoint": "ckpt_path",
+    "options": {
+      "eval_embodiment": "dual_yam",
+      "action_steps": 16
+    },
+    "open_options": {
+      "sim_v191_native_fm": true,
+      "action_source": "fm",
+      "inference_batch_size": 1,
+      "bench_name": "EVA_SIM",
+      "eval_batch": false
+    },
+    "real_options": {
+      "sim_v191_native_fm": false,
+      "real_v14_native_fm": true
+    },
+    "sources": {
+      "G05": "89f2322b4ad016e192437adc1a2c253b05bab246",
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661"
+    },
+    "e3": {
+      "checkpoint": "checkpoints/step_14712.pt",
+      "normalization": "native_statistics.json",
+      "manifest_sha256": "a967b131829df0aaa4e39b50efdae3e44489f3a63ea26eff271f0a9d0f12ffaf"
+    }
+  },
+  "GR00T_N17": {
+    "action": "joint",
+    "closed": 16,
+    "open": 16,
+    "steps": [
+      959,
+      1918,
+      2877
+    ],
+    "checkpoint": "model_dir",
+    "step_key": "checkpoint_num",
+    "options": {
+      "embodiment_tag": "NEW_EMBODIMENT"
+    },
+    "real_options": {
+      "video_backend": "pyav",
+      "inference_samples": 1,
+      "inference_batch_size": 1,
+      "replan_steps": 16
+    },
+    "sources": {
+      "XPolicyLabTrain": "6e7ee814dab00f148f0d0baff5b9ba0d39eb7f4c",
+      "XPolicyLab": "2a604da9c8098038c5b4cfc571cef3a97a0ec2b9"
+    },
+    "training_runtime": "xpolicylab-{XPolicyLabTrain}",
+    "e3": {
+      "checkpoint": "checkpoint-2877",
+      "normalization": "checkpoint-2877/statistics.json",
+      "manifest_sha256": "d03119a8c1097689ce11f7cb88e00438bdb7be4490535d108226d3e748ba5b4e"
+    }
+  },
+  "Hy_Embodied_05_VLA": {
+    "action": "ee",
+    "closed": 10,
+    "open": 25,
+    "steps": [
+      4904,
+      9808,
+      14712
+    ],
+    "checkpoint": "ckpt_path",
+    "options": {
+      "umi_coord_frame": true,
+      "umi_gripper_space": false,
+      "with_absolute": false,
+      "blend_mode": "rel_only",
+      "exc_action_interval": 1,
+      "img_history_size": 6,
+      "img_history_interval": 20
+    },
+    "closed_options": {
+      "exc_action_size": 10,
+      "history_cadence": "chunk",
+      "return_native_chunk": false
+    },
+    "open_options": {
+      "exc_action_size": 25,
+      "history_cadence": "step",
+      "return_native_chunk": true
+    },
+    "real_open": 10,
+    "real_options": {
+      "exc_action_size": 10,
+      "history_cadence": "chunk",
+      "return_native_chunk": false
+    },
+    "sources": {
+      "XPolicyLab": "2a604da9c8098038c5b4cfc571cef3a97a0ec2b9"
+    },
+    "training_runtime": "xpolicylab-{XPolicyLab}",
+    "e3": {
+      "checkpoint": "14711/model",
+      "normalization": "norm_stats.pkl",
+      "manifest_sha256": "ef6a0532eb0f88b2668e87ab245226f039ac8869001a4c6489a85cb2aeeee143"
+    }
+  },
+  "InternVLA_A1_5": {
+    "action": "joint",
+    "closed": 20,
+    "open": 50,
+    "steps": [
+      1226,
+      2452,
+      3678
+    ],
+    "checkpoint": "ckpt_path",
+    "step_key": "checkpoint_num",
+    "options": {
+      "action_horizon_size": 50,
+      "action_mode": "delta",
+      "stats_key": "unified_robot"
+    },
+    "closed_options": {
+      "infer_horizon": 20
+    },
+    "open_options": {
+      "infer_horizon": 50
+    },
+    "real_open": 20,
+    "real_options": {
+      "infer_horizon": 20
+    },
+    "sources": {
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661",
+      "XPolicyLabTrain": "6e7ee814dab00f148f0d0baff5b9ba0d39eb7f4c"
+    },
+    "training_runtime": "XPolicyLab@{XPolicyLabTrain}:InternVLA_A1_5",
+    "e3": {
+      "checkpoint": "checkpoints/003678/pretrained_model",
+      "normalization": "checkpoints/003678/pretrained_model/stats.json",
+      "manifest_sha256": "0ba4ca09812584d95175645949cbf3b11dbbea27d48ab0afb8841220318a879d"
+    }
+  },
+  "LingBot_VLA": {
+    "action": "joint",
+    "closed": 50,
+    "open": 50,
+    "steps": [
+      2451,
+      4902,
+      7353
+    ],
+    "checkpoint": "checkpoint_path",
+    "open_options": {
+      "native_backend": "robotwin_20261029",
+      "num_denoising_step": 10,
+      "use_compile": false,
+      "bench_name": "EVA_SIM"
+    },
+    "options": {
+      "env_cfg": "dual_yam"
+    },
+    "sources": {
+      "LeRobot": "0cf864870cf29f4738d3ade893e6fd13fbd7cdb5",
+      "RobotwinLingBot": "ec2ac2ec9dd3aa8a8be9312040d472b08a7dd9c1",
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661"
+    },
+    "training_runtime": "XPolicyLab@{XPolicyLab}:LingBot_VLA+LeRobot@{LeRobot}",
+    "e3": {
+      "checkpoint": "checkpoints/global_step_7353/hf_ckpt",
+      "normalization": "runtime/train_norm_stats.json",
+      "manifest_sha256": "de801de2491406efd4fa84863f0e9d3377270f246724326960c50d0bfadd08d1"
+    }
+  },
+  "OpenWAM": {
+    "action": "ee",
+    "closed": 32,
+    "open": 32,
+    "steps": [
+      2449,
+      4898,
+      7347
+    ],
+    "checkpoint": "checkpoint_path",
+    "step_key": "checkpoint_optimizer_step",
+    "stateful": true,
+    "options": {
+      "checkpoint_protocol": "dual_yam_v12_promptfix_epoch_v1",
+      "full_command_target": "dual_yam_full_command_v1",
+      "input_color_order": "bgr",
+      "action_num_frames": 33,
+      "replan_steps": 32
+    },
+    "real_open": 10,
+    "real_options": {
+      "checkpoint_protocol": "arx_x5_real_v14_epoch_full_command_v1",
+      "replan_steps": 10
+    },
+    "sources": {
+      "OpenWAM": "898e2f96c02c172f078c17ff85a055a6bbd419a2",
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661",
+      "XPolicyLabTrain": "6e7ee814dab00f148f0d0baff5b9ba0d39eb7f4c"
+    },
+    "training_runtime": "{OpenWAM}+{XPolicyLabTrain}",
+    "e3": {
+      "checkpoint": "checkpoint_step_58758.safetensors",
+      "normalization": "normalization_stats.npy",
+      "manifest_sha256": "313c9cf34f64669491449337f2396535cf7d3815af2c27215a5865b4cfdf10c5"
+    }
+  },
+  "Pi_0": {
+    "action": "joint",
+    "closed": 50,
+    "open": 50,
+    "steps": [
+      2451,
+      4902,
+      7353
+    ],
+    "checkpoint": "model_path",
+    "step_key": "checkpoint_num",
+    "options": {
+      "train_config_name": "pi0_base_aloha_full_sim_arx-x5_seed_0",
+      "repo_id": "dual_yam"
+    },
+    "sources": {
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661",
+      "XPolicyLabTrain": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+      "LeRobot": "0cf864870cf29f4738d3ade893e6fd13fbd7cdb5"
+    },
+    "e3": {
+      "checkpoint": "7352",
+      "normalization": "7352/assets/dual_yam/norm_stats.json",
+      "manifest_sha256": "04dbb7ac234b4b9183a5e3c0f0876f2e3831a02629e1dbd6d2cd57f34c4ff52e"
+    }
+  },
+  "Pi_05": {
+    "action": "joint",
+    "closed": 50,
+    "open": 50,
+    "steps": [
+      2451,
+      4902,
+      7353
+    ],
+    "checkpoint": "model_path",
+    "step_key": "checkpoint_num",
+    "options": {
+      "train_config_name": "pi05_base_aloha_full_sim_arx-x5_seed_0",
+      "repo_id": "dual_yam"
+    },
+    "sources": {
+      "XPolicyLab": "1309693eb9ddf38f84ca5c0a511430426e2c5267",
+      "LeRobot": "0cf864870cf29f4738d3ade893e6fd13fbd7cdb5"
+    },
+    "e3": {
+      "checkpoint": "7353",
+      "normalization": "7353/assets/dual_yam/norm_stats.json",
+      "manifest_sha256": "b1f7246ac3e456faf892e76ba12c46ce3958f3c125afcc2b27b6794c7e1fb3fd"
+    }
+  },
+  "StarVLA": {
+    "action": "joint",
+    "closed": 16,
+    "open": 50,
+    "steps": [
+      4904,
+      9808,
+      14712
+    ],
+    "checkpoint": "checkpoint_path",
+    "adapter": "starVLA",
+    "options": {
+      "require_runtime_contract": true,
+      "unnorm_key": "new_embodiment",
+      "bench_name": "EVA_SIM",
+      "eval_batch": false
+    },
+    "closed_options": {
+      "execute_horizon": 16,
+      "in_process_open_loop": false
+    },
+    "open_options": {
+      "execute_horizon": 50,
+      "in_process_open_loop": true
+    },
+    "real_open": 16,
+    "real_options": {
+      "execute_horizon": 16,
+      "serve_action_block": true
+    },
+    "sources": {
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661"
+    },
+    "training_runtime": "XPolicyLab@{XPolicyLab}:StarVLA",
+    "e3": {
+      "checkpoint": "checkpoints/steps_14712_pytorch_model.pt",
+      "normalization": "dataset_statistics.json",
+      "manifest_sha256": "0668b394af42d47de556504eb1ef93351ad8d2cd5f69ee1c0fde2996a7485fff"
+    }
+  },
+  "VPP2": {
+    "action": "ee",
+    "closed": 24,
+    "open": 32,
+    "steps": [
+      2180,
+      4360,
+      6540
+    ],
+    "checkpoint": "checkpoint_path",
+    "stateful": true,
+    "options": {
+      "env_cfg_type": "arx_x5",
+      "env_cfg": "arx_x5",
+      "deployment_adapter": "robodojo_ee16",
+      "action_dim": 16,
+      "action_horizon": 32,
+      "seed": 1
+    },
+    "closed_options": {
+      "replan_steps": 24,
+      "history_stride": 1
+    },
+    "open_options": {
+      "replan_steps": 32,
+      "history_stride": 25,
+      "cpu_offload": false
+    },
+    "sources": {
+      "VPP2": "ed398648fac3a0d7fb1e1eb9179db9d71cf326de",
+      "XPolicyLab": "0d2fc91aaf6fee6566caf3eaabd5006bb0105661"
+    },
+    "training_runtime": "vpp2:{VPP2}+embodigrade-sim-overlay",
+    "e3": {
+      "checkpoint": "checkpoint_bundle/action.pt",
+      "normalization": "checkpoint_bundle/dataset_stats.json",
+      "manifest_sha256": "f1e3c7afef7e87ead9e381ba3db0bded2ba0559b851a75e35e1c7c12e945c68e"
+    }
+  },
+  "Xiaomi_Robotics_1": {
+    "action": "ee",
+    "closed": 30,
+    "open": 30,
+    "steps": [
+      2452,
+      4904,
+      7356
+    ],
+    "checkpoint": "model_dir",
+    "step_key": "checkpoint_optimizer_step",
+    "options": {
+      "checkpoint_protocol": "dual_yam_v12_epoch_v1",
+      "action_length": 30,
+      "eef_reframe": "identity"
+    },
+    "sim_environment": {
+      "EVA_CLIENT_EXTRA_STATE": "left_arm_joint_state:0:6,right_arm_joint_state:7:13"
+    },
+    "real_options": {
+      "bench_name": "dual_yam_real_robot",
+      "checkpoint_protocol": null
+    },
+    "sources": {
+      "XPolicyLabTrain": "6e7ee814dab00f148f0d0baff5b9ba0d39eb7f4c",
+      "XPolicyLab": "2a604da9c8098038c5b4cfc571cef3a97a0ec2b9"
+    },
+    "training_runtime": "xpolicylab-{XPolicyLabTrain}",
+    "e3": {
+      "checkpoint": "project_xr1/*/epoch_03_step_00007356.ckpt",
+      "normalization": null,
+      "manifest_sha256": "3ca1d59a4ada00dad450d26012a7a2cfeb6153d0c96315d0b5df0455c05c1782"
+    }
+  }
+}

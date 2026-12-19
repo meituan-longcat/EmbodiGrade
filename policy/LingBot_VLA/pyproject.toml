@@ -1,0 +1,70 @@
+[project]
+name = "embodigrade-policy-lingbot-vla"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "xpolicylab",
+    "accelerate==1.10.1",
+    "diffusers==0.35.2",
+    "pandas==2.2.3",
+    "pyarrow==21.0.0",
+    "websockets==17.3",
+    "torch==2.8.0",
+    "torchvision==0.23.0",
+    "torchaudio==2.8.0",
+    "torchcodec==0.6.0",
+    "datasets==3.6.0",
+    "flash-attn==2.8.3",
+    "huggingface-hub==0.35.3",
+    "numpy==1.26.4",
+    "numpydantic==1.8.1",
+    "opencv-python-headless==4.11.0.86",
+    "torchdata==0.11.0",
+    "transformers==4.51.3",
+]
+
+[project.optional-dependencies]
+train-closed = [
+    "lingbotvla",
+    "lerobot==0.1.0",
+    "ipdb",
+    "pytest",
+    "tensorboard==2.16.2",
+    "matplotlib",
+]
+open-loop = [
+    "lingbotvla",
+    "lerobot==0.4.2",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+conflicts = [[{ extra = "train-closed" }, { extra = "open-loop" }]]
+# The historical Robotwin environment ran LeRobot 0.4.2 with these exact
+# versions, outside that release's declared bounds.
+override-dependencies = [
+    "datasets==3.6.0",
+    "torch==2.8.0",
+    "torchvision==0.23.0",
+    "torchcodec==0.6.0",
+    # LeRobot's visualization dependency has to support the native NumPy 1.26 stack.
+    "rerun-sdk==0.23.1",
+]
+
+[tool.uv.sources]
+lingbotvla = [
+    { path = "runtime/XPolicyLab/policy/LingBot_VLA/lingbot_vla", editable = true, extra = "train-closed" },
+    { path = "runtime/RobotwinLingBot", extra = "open-loop" },
+]
+lerobot = { path = "runtime/LeRobot", editable = true, extra = "train-closed" }
+xpolicylab = { path = "runtime/XPolicyLab", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

@@ -1,0 +1,52 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "LingBot_VLA",
+  "parameters": {
+    "dual_yam": {"train_steps": "24510", "warmup": "0.0"},
+    "arx_x5": {"train_steps": "3010", "warmup": "0.1"}
+  },
+  "runner": "torchrun",
+  "entry": "tasks/vla/train_lingbotvla.py",
+  "launcher_argv": [
+    "--nnodes={nodes}",
+    "--nproc-per-node={gpu_count}",
+    "--node_rank={node_rank}",
+    "--master_addr={master_addr}",
+    "--master_port={master_port}"
+  ],
+  "argv": [
+    "{config}",
+    "--model.model_path",
+    "{weights}",
+    "--model.config_path",
+    "{weights}",
+    "--model.tokenizer_path",
+    "{tokenizer}",
+    "--data.train_path",
+    "{dataset}",
+    "--data.robot_config_root",
+    "{robot_config}",
+    "--data.norm_stats_file",
+    "{normalization}",
+    "--train.output_dir",
+    "{output}",
+    "--train.num_train_epochs",
+    "10",
+    "--train.max_steps",
+    "{train_steps}",
+    "--train.lr_warmup_ratio",
+    "{warmup}",
+    "--train.save_steps",
+    "0",
+    "--train.save_epochs",
+    "1",
+    "--train.micro_batch_size",
+    "8",
+    "--train.global_batch_size",
+    "256"
+  ],
+  "resume_argv": [
+    "--train.load_checkpoint_path",
+    "{resume_state}"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "Hy_Embodied_05_VLA",
+  "runner": "torchrun",
+  "entry": "hy_vla/train.py",
+  "launcher_argv": [
+    "--nnodes={nodes}",
+    "--nproc-per-node={gpu_count}",
+    "--node_rank={node_rank}",
+    "--master_addr={master_addr}",
+    "--master_port={master_port}"
+  ],
+  "argv": [
+    "--config-path={config_dir}",
+    "--config-name",
+    "{config_name}",
+    "dataset={dataset_name}",
+    "dataset.hdf5_dir={dataset}",
+    "dataset.mean_std_path={normalization}",
+    "model.pretrain_source=vla",
+    "model.vla_model_path={weights}",
+    "model.vlm_model_path={backbone}",
+    "ckpt_save_dir={output}",
+    "hydra.run.dir={output}",
+    "hydra.job.chdir=false",
+    "training.batch_size=8",
+    "training.grad_accumulation_steps=1",
+    "training.max_training_steps={max_steps}",
+    "training.ckpt_frequency={save_steps}",
+    "save_training_state={save_state}",
+    "++dataset.use_action_eef=true",
+    "+dataset.action_eef_contract={eef_contract}",
+    "training.scheduler_warmup_steps={warmup}"
+  ],
+  "resume_argv": ["resume_ckpt={resume_state}"],
+  "env": {
+    "WANDB_MODE": "disabled"
+  },
+  "parameters": {
+    "dual_yam": {
+      "save_state": "false",
+      "max_steps": "49040",
+      "save_steps": "4904",
+      "warmup": "1000",
+      "eef_contract": "dual_yam_sim_v1_2",
+      "dataset_name": "dual_yam_v12"
+    },
+    "arx_x5": {
+      "save_state": "true",
+      "max_steps": "6040",
+      "save_steps": "604",
+      "warmup": "604",
+      "eef_contract": "arx-x5-real",
+      "dataset_name": "robodojo_hdf5"
+    }
+  }
+}

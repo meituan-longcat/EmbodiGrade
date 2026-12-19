@@ -1,0 +1,49 @@
+{
+  "archive_receipt_sha256": "ace284a6e0d836984d00cb8ef40d663c1c271b176418e8da1a2689eb8fcb2196",
+  "accepted_export_sha256": "cab5c6190a07d76f7313aa3d9f7a47f7fe2a6aa7b79ef22e57bc48216724fefd",
+  "arx_x5": {
+    "accepted_export_sha256": "8bbd99c8dd5f35a16976863c864b77ce8bc7a670c288c03cd3ba0c7ccf105c32",
+    "raw_acceptance": {
+      "status": "已通过",
+      "revision": "arx-x5-real",
+      "episodes": 210,
+      "frames": 77231,
+      "affected_episode_indices": []
+    }
+  },
+  "raw_acceptance": {
+    "status": "已通过",
+    "revision": "promptfix_20261101",
+    "episodes": 950,
+    "frames": 627702,
+    "nontext_parquet_verified": 950,
+    "only_prompt_changes_confirmed": true,
+    "affected_episode_indices": [
+      880,
+      881,
+      882,
+      883,
+      884,
+      885,
+      886,
+      887,
+      888,
+      889
+    ],
+    "all_nontext_parquet_columns_equal": true,
+    "video_names_sizes_equal_to_old": true
+  },
+  "assets_sha256": {
+    "g05-robotwin20/.hydra/config.yaml": "26c69c0e217d58649b669e422cbb061b6b55af5e68b416f44bbcd66decf822c1",
+    "qwen3_5_2b_base_processor/config.json": "ed1c1723241f23f7f4e23430759cbd7dcfb4103cbdfe052bfe7626b57c2615b4",
+    "qwen3_5_2b_base_processor/configuration.json": "2d4464e2ead06bc9bc718c781309ad1e7baded626d66e8dcdc8b469ba185faf0",
+    "qwen3_5_2b_base_processor/merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+    "qwen3_5_2b_base_processor/preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
+    "qwen3_5_2b_base_processor/tokenizer.json": "fe000e3ed39ed12b8d2481d527d44f93c65d37e87645d2dcc80d1bf9d50d2927",
+    "qwen3_5_2b_base_processor/tokenizer_config.json": "e611fbccc7c29ef3b1cafb1cb7ea548d189968632901d678fd62be68c47885de",
+    "qwen3_5_2b_base_processor/video_preprocessor_config.json": "d039cd7d88b3502a99edd455496b75b44ecf7dd3b3669748bafac37e6cecc085",
+    "qwen3_5_2b_base_processor/vocab.json": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
+    "g05-base/checkpoints/model_state_dict.pt": "072211e5b2f5ef036729bae673f3f44da40adbea5c0044af55fe2fb8af654327",
+    "action_tokenizer.pt": "5088f64a5452a60bbc8cac90ee7d79c156f1d14540bc3139aa7060f862dddace"
+  }
+}
