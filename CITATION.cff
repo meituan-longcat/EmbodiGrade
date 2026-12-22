@@ -14,7 +14,8 @@ keywords:
 license: MIT
 repository-code: "https://github.com/meituan-longcat/EmbodiGrade"
 preferred-citation:
-  type: unpublished
+  type: article
+  url: "https://arxiv.org/abs/2612.34004"
   title: "EmbodiGrade: Benchmarking Embodied Generalization from Lab Skills to Real-World Works"
   authors:
     - family-names: "Yang"

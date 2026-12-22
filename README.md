@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://meituan-longcat.github.io/EmbodiGrade/"><img src="assets/images/embodigrade-mark.svg" width="18" height="18" alt="">&nbsp;<strong>Website</strong></a> ·
-  <a href="https://raw.githubusercontent.com/meituan-longcat/EmbodiGrade/master/assets/EmbodiGrade.pdf"><strong>📄&nbsp;Paper</strong></a> ·
+  <a href="https://arxiv.org/abs/2612.34004"><strong>📄&nbsp;Paper</strong></a> ·
   <a href="https://huggingface.co/datasets/meituan-longcat/EmbodiGrade"><strong>🤗&nbsp;Hugging&nbsp;Face</strong></a> ·
   <a href="#benchmark-results"><strong>🏆&nbsp;Leaderboard</strong></a>
 </p>
@@ -462,8 +462,11 @@ If you use EmbodiGrade, please cite the manuscript below. The [citation file](ht
   author = {Heqing Yang and Yang Yi and Zitong Bai and Xuanyu Yin and
             Fengjiao Chen and Zhe Tang and Qi Lv and Minzhe Niu and
             Ziwen Wang and Xuezhi Cao and Linjiang Huang and Si Liu},
-  year   = {2026},
-  url    = {https://meituan-longcat.github.io/EmbodiGrade},
+  year          = {2026},
+  eprint        = {2612.34004},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.34004},
   note   = {Heqing Yang, Yang Yi, Zitong Bai, and Xuanyu Yin contributed equally}
 }
 ```
