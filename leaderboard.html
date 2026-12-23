@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f9">
+  <meta name="description" content="EmbodiGrade Leaderboards: full unfolded rankings for Zero-shot simulation and Few-shot simulation across all 10 generalization dimensions.">
+  <title>Leaderboard · EmbodiGrade</title>
+  <link rel="icon" href="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/mark.svg?v=541" type="image/svg+xml">
+  <link rel="preload" as="font" href="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/fonts/sourceserif4.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/common.css?v=683">
+  <link rel="stylesheet" href="css/leaderboard.css?v=684">
+  <script defer src="data/results.js"></script>
+  <script defer src="js/common.js"></script>
+  <script defer src="data/model-icons.js"></script>
+  <script defer src="js/leaderboard.js?v=684"></script>
+  <script defer src="js/leaderboard-charts.js?v=684"></script>
+  <link rel="stylesheet" href="css/leaderboard-map.css">
+  <script defer src="js/leaderboard-map.js"></script>
+</head>
+<body id="top" class="page-leaderboard">
+  <div id="scroll-progress" aria-hidden="true"></div>
+  <a class="skip" href="#board-zero">Skip to leaderboards</a>
+  <header>
+    <nav class="brand-nav" aria-label="Primary">
+      <a href="index.html" class="logo brand-pair" aria-label="LongCat · EmbodiGrade home">
+        <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/longcat-logo-full.png" alt="LongCat" width="121" height="32">
+        <span class="brand-project">
+          <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/embodigrade-mark.svg?v=626" alt="" width="25" height="25">
+          <span>EmbodiGrade</span>
+        </span>
+      </a>
+      <div id="links">
+        <a href="index.html">Overview</a>
+        <a href="leaderboard.html" aria-current="page">Leaderboard</a>
+        <a href="guide.html">Get Started</a>
+        <a href="submit.html">Submit</a>
+        <a href="contact.html">Contact</a>
+        <a class="nav-code" href="https://github.com/meituan-longcat/EmbodiGrade" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Code</span></a>
+      </div>
+      <button id="menu" type="button" aria-controls="links" aria-expanded="false" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main>
+    <div class="page-hero">
+      <div class="lb-hero-backdrop" aria-hidden="true">
+        <div class="lb-exam-grid"></div>
+        <div class="lb-hero-mosaic">
+          <div class="lb-mosaic-col">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/01.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/01.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/04.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/01.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/01.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/04.jpg" alt="" loading="lazy" decoding="async">
+          </div>
+          <div class="lb-mosaic-col lb-mosaic-rev">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/02.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/02.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/05.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/02.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/02.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/05.jpg" alt="" loading="lazy" decoding="async">
+          </div>
+          <div class="lb-mosaic-col">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/03.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/03.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/05.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/03.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/03.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/05.jpg" alt="" loading="lazy" decoding="async">
+          </div>
+          <div class="lb-mosaic-col lb-mosaic-rev">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/04.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/06.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/06.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/04.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/basic/06.jpg" alt="" loading="lazy" decoding="async">
+            <img src="https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/daily/06.jpg" alt="" loading="lazy" decoding="async">
+          </div>
+        </div>
+        <div class="lb-hero-veil"></div>
+      </div>
+
+      <div class="hero-content">
+        <span class="hero-eyebrow">EMBODIED EVALUATION STANDINGS</span>
+        <div class="hero-bar">
+          <h1>Leaderboard</h1>
+          <div class="hero-nav-pills" aria-label="Jump to leaderboard section">
+            <div class="seg jump-seg">
+              <a href="#lab-to-work" class="jump-pill is-active">Graduation</a>
+              <a href="#board-zero" class="jump-pill">Zero-shot</a>
+              <a href="#board-few" class="jump-pill">Few-shot</a>
+              <a href="#analytics-card" class="jump-pill">Efficiency</a>
+            </div>
+            <a href="submit.html" class="jump-pill submit-pill">Submit Model →</a>
+          </div>
+        </div>
+        <p class="page-lead">Before embodied AI gets to work, give it a GRADE — Generalization Readiness Assessment for Deployable Embodied Intelligence. Standardized rankings across EmbodiGrade's zero-shot simulation and 10-dimension few-shot simulation evaluations. Use the metric controls and column headings to sort results.</p>
+      </div>
+    </div>
+
+    <section id="lab-to-work" aria-labelledby="map-title">
+      <div id="panel-map">
+        <div class="map-tools">
+          <h2 id="map-title"><svg class="map-title-icon" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M14 4.5 2.5 10.2 14 15.9 25.5 10.2Z" fill="#0f172a"/><path d="M6.8 13.6v5.2c0 1.9 3.2 3.5 7.2 3.5s7.2-1.6 7.2-3.5v-5.2L14 17.2Z" fill="#0f172a" opacity=".92"/><path d="M14 10.2h9.2v8.2" fill="none" stroke="#d97706" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="10.2" r="1.45" fill="#f59e0b"/><path d="M23.2 18.2l-1.5 3.3h3z" fill="#f59e0b"/></svg><span>Embodied Graduation Progress</span></h2>
+        </div>
+        <div id="map-window" tabindex="0" role="region" aria-label="Interactive model map. Scroll sideways on small screens.">
+          <div id="map-scene">
+            <svg id="map-route" aria-hidden="true"></svg>
+            <div id="map-overview" aria-live="polite"></div>
+            <div id="map-pins"></div>
+          </div>
+        </div>
+        <div id="map-popover" hidden></div>
+      </div>
+    </section>
+
+    <section class="leaderboard-section matrix-section zero-matrix-section" id="board-zero" data-track="1" tabindex="-1" aria-labelledby="heading-zero">
+      <div class="board-header">
+        <div class="board-title-wrap">
+          <h2 id="heading-zero">Zero-shot · Simulation</h2>
+
+          <div class="matrix-legend" aria-hidden="true">
+            <span><i class="dot dot-sr"></i>Success rate (%)</span>
+            <span class="legend-sep">/</span>
+            <span><i class="dot dot-ps"></i>Progress score (%)</span>
+            <span class="legend-sep">/</span><span><i class="dot dot-safety"></i>Safety score</span>
+          </div>
+        </div>
+        <div class="board-controls">
+          <div class="metric-control">
+            <span class="metric-label">Sort by</span>
+            <div id="zero-metric-tabs" class="seg metric-switch" role="group" aria-label="Sort Zero-shot leaderboard by metric">
+              <button type="button" data-metric="4" aria-pressed="true">Score</button>
+              <button type="button" data-metric="1" aria-pressed="false"><i class="dot dot-sr" aria-hidden="true"></i>Success rate</button>
+              <button type="button" data-metric="2" aria-pressed="false"><i class="dot dot-ps" aria-hidden="true"></i>Progress score</button>
+              <button type="button" data-metric="3" aria-pressed="false"><i class="dot dot-safety" aria-hidden="true"></i>Safety score</button>
+            </div>
+          </div>
+          <label class="board-filter mobile-filter"><span>Task type</span><select id="condition-zero" aria-label="Zero-shot task type"></select></label>
+        </div>
+      </div>
+
+      <p class="score-rule"><strong>Score = SR × Safety / 100</strong> for each suite. Overall combines 30% Lab and 70% Tabletop scores. Progress is shown separately. <a href="guide.html#overview-weighting">Scoring details</a></p>
+      <p class="release-mobile"><strong>Real-World Works · Mobile manipulation</strong> · Results will be released before January 1, 2027.</p>
+      <div class="table-wrap">
+      <table class="board matrix-board zero-matrix" id="zero-matrix" aria-labelledby="heading-zero">
+        <thead>
+          <tr class="group-row">
+            <th scope="col" rowspan="2" class="col-model"><span class="board-heading"><span aria-label="Rank">#</span>Model</span></th>
+            <th scope="col" rowspan="2" class="col-all"><button type="button" class="dim-sort" data-dim="0">Overall</button></th>
+            <th scope="col" rowspan="2" class="col-scene"><button type="button" class="dim-sort" data-dim="1">Lab · 60</button></th>
+            <th scope="colgroup" colspan="2" class="real-group">Real-World Works</th>
+          </tr>
+          <tr>
+            <th scope="col" class="real-sub"><button type="button" class="dim-sort" data-dim="2">Tabletop manipulation · 50</button></th>
+            <th scope="col" class="real-sub">Mobile manipulation · 50</th>
+          </tr>
+        </thead>
+        <tbody class="board-body" id="scores-zero-matrix"></tbody>
+      </table>
+      </div>
+
+      <!-- Mobile & narrow-viewport compact table -->
+      <table class="board mobile-board" id="zero-compact" aria-labelledby="heading-zero">
+        <thead>
+          <tr>
+            <th scope="col"><span class="board-heading"><span aria-label="Rank">#</span>Model</span></th>
+            <th scope="col"><button class="sort-success" type="button" title="Rank by success rate">Success rate</button></th>
+            <th scope="col"><button class="sort-progress" type="button" title="Rank by progress score">Progress score</button></th>
+            <th scope="col"><button class="sort-safety" type="button">Safety</button></th>
+            <th scope="col"><button class="sort-score" type="button">Score</button></th>
+          </tr>
+        </thead>
+        <tbody class="board-body" id="scores-zero"></tbody>
+      </table>
+    </section>
+
+    <section class="leaderboard-section matrix-section few-matrix-section" id="board-few" data-track="0" tabindex="-1" aria-labelledby="heading-few">
+      <div class="board-header">
+        <div class="board-title-wrap">
+          <h2 id="heading-few">Few-shot · Simulation</h2>
+          <div class="matrix-legend" aria-hidden="true">
+            <span><i class="dot dot-sr"></i>Success rate (%)</span>
+            <span class="legend-sep">/</span>
+            <span><i class="dot dot-ps"></i>Progress score</span>
+          </div>
+        </div>
+        <div class="board-controls">
+          <div class="metric-control">
+            <span class="metric-label">Sort by</span>
+            <div id="few-metric-tabs" class="seg metric-switch" role="group" aria-label="Sort Few-shot leaderboard by metric">
+              <button type="button" data-metric="1" aria-pressed="true"><i class="dot dot-sr" aria-hidden="true"></i>Success rate</button>
+              <button type="button" data-metric="2" aria-pressed="false"><i class="dot dot-ps" aria-hidden="true"></i>Progress score</button>
+            </div>
+          </div>
+          <label class="board-filter mobile-filter"><span>Condition</span><select id="condition-few" aria-label="Few-shot generalization condition"></select></label>
+        </div>
+      </div>
+
+      <p class="instruction-key"><strong>Instruction</strong> combines language variations (paraphrases, spatial and attribute references, and changes of target) with visual prompts. <a href="index.html#dimensions-panel">Explore examples →</a></p>
+      <div class="table-wrap">
+      <table class="board matrix-board" id="few-matrix" aria-labelledby="heading-few">
+        <thead>
+          <tr class="group-row">
+            <th scope="col" rowspan="2" class="col-model"><span class="board-heading"><span aria-label="Rank">#</span>Model</span></th>
+            <th scope="col" rowspan="2" class="col-all"><button type="button" class="dim-sort" data-dim="0" title="Sort by Overall (All 2,421 layouts)">All</button></th>
+            <th scope="colgroup" colspan="2" class="grp grp-scene">Scene</th>
+            <th scope="colgroup" colspan="1" class="grp grp-lang">Instruction</th>
+            <th scope="colgroup" colspan="3" class="grp grp-visual">Visual</th>
+            <th scope="colgroup" colspan="3" class="grp grp-emb">Embodiment</th>
+            <th scope="colgroup" colspan="1" class="grp grp-act">Action</th>
+          </tr>
+          <tr class="dim-row">
+            <th scope="col"><button type="button" class="dim-sort" data-dim="1" title="Sort by Position">Pos.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="2" title="Sort by Object">Obj.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="3" aria-label="Sort by Instruction" title="Combined score for language variations and visual prompts">All</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="4" title="Sort by Background">Bkg.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="5" title="Sort by Appearance">App.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="6" title="Sort by Camera">Cam.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="7" title="Sort by Cross-embodiment">X-Emb.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="8" title="Sort by Initial state">Init.</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="9" title="Sort by Proprioceptive noise">Noise</button></th>
+            <th scope="col"><button type="button" class="dim-sort" data-dim="10" title="Sort by New action">Act.</button></th>
+          </tr>
+        </thead>
+        <tbody class="board-body" id="scores-few-matrix"></tbody>
+      </table>
+      </div>
+
+      <!-- Mobile & narrow-viewport compact table -->
+      <table class="board mobile-board" id="few-compact" aria-labelledby="heading-few">
+        <thead>
+          <tr>
+            <th scope="col"><span class="board-heading"><span aria-label="Rank">#</span>Model</span></th>
+            <th scope="col"><button class="sort-success" type="button" title="Rank by success rate">Success rate</button></th>
+            <th scope="col"><button class="sort-progress" type="button" title="Rank by progress score">Progress score</button></th>
+          </tr>
+        </thead>
+        <tbody class="board-body" id="scores-few"></tbody>
+      </table>
+    </section>
+
+    <section class="analytics-card" id="analytics-card" tabindex="-1" aria-labelledby="analytics-title">
+      <div class="analytics-head">
+        <div class="analytics-head-copy">
+          <span class="analytics-kicker" id="analytics-kicker">EFFICIENCY</span>
+          <h2 id="analytics-title">Score vs. Cost &amp; Token Efficiency</h2>
+          <p class="analytics-sub" id="analytics-sub">Zero-shot overall score against average per-task API cost or token usage, with the Pareto frontier highlighted.</p>
+        </div>
+      </div>
+
+      <div id="panel-scatter">
+        <div class="analytics-controls">
+          <div class="analytics-control-group">
+            <span class="metric-label">X-axis</span>
+            <div class="seg analytics-seg" id="scatter-x-tabs" role="group" aria-label="Scatter plot X-axis metric">
+              <button type="button" data-x="cost" aria-pressed="true">Cost</button>
+              <button type="button" data-x="outK" aria-pressed="false">Output tokens</button>
+              <button type="button" data-x="totM" aria-pressed="false">Total tokens</button>
+            </div>
+          </div>
+          <div class="analytics-control-group">
+            <span class="metric-label">Scale</span>
+            <div class="seg analytics-seg" id="scatter-scale-tabs" role="group" aria-label="X-axis scale">
+              <button type="button" data-scale="log" aria-pressed="true">Log</button>
+              <button type="button" data-scale="linear" aria-pressed="false">Linear</button>
+            </div>
+          </div>
+          <span class="analytics-meta" id="scatter-meta">9 PRICED + 2 SELF-HOSTED · WEIGHTED OVERALL SR</span>
+        </div>
+        <div class="analytics-svg-wrap" id="scatter-stage">
+          <svg id="scatter-svg" viewBox="0 0 1120 500" role="img" aria-label="Zero-shot Score versus Cost Pareto frontier curve"></svg>
+        </div>
+        <div class="scatter-legend" id="scatter-legend" aria-label="Chart legend"></div>
+      </div>
+
+      <div class="analytics-tooltip" id="analytics-tooltip" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <noscript>Enable JavaScript to load and sort the EmbodiGrade leaderboards.</noscript>
+  </main>
+  <footer>
+    <span>EmbodiGrade</span>
+    <div class="footer-links">
+      <a href="index.html">Overview</a>
+      <a href="leaderboard.html" aria-current="page">Leaderboard</a>
+      <a href="guide.html">Get Started</a>
+      <a href="submit.html">Submit</a>
+      <a href="contact.html">Contact</a>
+      <a href="#top">Back to top</a>
+    </div>
+  </footer>
+</body>
+</html>

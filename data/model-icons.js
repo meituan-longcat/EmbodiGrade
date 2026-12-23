@@ -1,0 +1,28 @@
+// Icon license: https://pub-f668514292e448cd991d8b223aa87d26.r2.dev/assets/logos/LICENSE-lobehub.txt
+const modelIcons = {
+  "GPT-6.2 Astra": "table2/openai.svg",
+  "GPT-6.2 Sol": "table2/openai.svg",
+  "Gemini 4 Neon": "table2/gemini.svg",
+  "Gemini 4 Carbon": "table2/gemini.svg",
+  "Claude Opus 5.5": "table2/claude.svg",
+  "Claude Fable 5.2": "table2/claude.svg",
+  "HY4 Preview": "table2/hunyuan.svg",
+  "HY4 Flash": "table2/hunyuan.svg",
+  "GLM 5.4": "table2/zai.svg",
+  "Kimi K3.1 Pro": "table2/kimi.svg",
+  "DeepSeek V4.1 Flash": "table2/deepseek.svg",
+  "Dream-1 Beta": "table2/dreamlabs.svg",
+  "VPP2": "robotera.jpg",
+  "G0.5": "galaxea.png",
+  "π0.5": "physical-intelligence.png",
+  "π0": "physical-intelligence.png",
+  "Xiaomi-Robotics-1": "xiaomi.svg",
+  "InternVLA-A1.5": "internrobotics.webp",
+  "InternVLA": "internrobotics.webp",
+  "OpenWAM": "openwam.png",
+  "LingBot-VLA": "robbyant.png",
+  "LingBot": "robbyant.png",
+  "StarVLA": "starvla.svg",
+  "GR00T N1.7": "nvidia.svg",
+  "GR00T": "nvidia.svg"
+};

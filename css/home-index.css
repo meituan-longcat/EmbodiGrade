@@ -1,0 +1,81 @@
+.home-index {
+  position: fixed;
+  z-index: 15;
+  inset: clamp(104px, 17vh, 152px) auto auto max(14px, calc(50% - 704px));
+  width: min(184px, calc((100vw - 960px) / 2 - 28px));
+  max-height: calc(100dvh - clamp(104px, 17vh, 152px) - 24px);
+  padding: 13px 9px 11px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  transition: opacity 200ms ease, visibility 0s;
+}
+
+.home-index.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition-delay: 0s, 200ms;
+}
+
+.home-index ol {
+  list-style: none;
+  padding: 0;
+}
+
+.home-index a {
+  position: relative;
+  display: block;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: var(--body);
+  font-size: .79rem;
+  line-height: 1.25;
+}
+
+.home-index a:hover {
+  color: var(--blue);
+}
+
+.home-index a[aria-current] {
+  color: var(--blue-hover);
+  font-weight: 690;
+}
+
+.home-index a[aria-current]::before {
+  position: absolute;
+  inset: 6px auto 6px 0;
+  width: 2px;
+  border-radius: var(--r-pill);
+  background: var(--blue);
+  content: "";
+}
+
+.home-index .home-index-sublist {
+  display: none;
+  margin: 3px 0 4px 10px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line-2);
+}
+
+.home-index-group.is-active .home-index-sublist {
+  display: block;
+}
+
+.home-index-group.is-active > a {
+  color: var(--blue-hover);
+  font-weight: 690;
+}
+
+.home-index-sublist a {
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+@media (max-width: 1239px) {
+  .home-index { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-index,
+  .home-index.is-hidden { transition: none; }
+}
