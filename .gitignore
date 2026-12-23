@@ -1,0 +1,30 @@
+# Static assets are stored in Cloudflare R2.
+/assets/*
+*.mp4
+*.webm
+*.mov
+*.m4v
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.svg
+*.woff2
+.DS_Store
+
+# ICL demonstration media is served with the Pages site.
+!/assets/icl/
+!/assets/icl/*.jpg
+!/assets/icl/*.mp4
+
+# Pretraining scaling figures served with the Pages site.
+!/assets/pretrain/
+!/assets/pretrain/*.png
+
+# Few-shot stage comparison figures served with the Pages site.
+!/assets/stages/
+!/assets/stages/**
+
+# ICL lab posters served with the Pages site (MP4s remain on R2).
+!/assets/icl-lab/
+!/assets/icl-lab/*.jpg

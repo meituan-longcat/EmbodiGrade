@@ -1,0 +1,119 @@
+.page-contact {
+  background: radial-gradient(ellipse 560px 320px at 50% 10%, #e4edff, transparent);
+}
+
+.community-intro {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+  padding: clamp(40px, 6vw, 76px) 0 40px;
+}
+
+.community-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#afc5ec 1px, transparent 1.2px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse 48% 56% at 50% 35%, black, transparent);
+}
+
+.community-art {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 14px;
+  max-width: 360px;
+}
+
+.community-art > * { grid-area: 1 / 1; }
+.community-art img {
+  width: 26%;
+  height: auto;
+  filter: drop-shadow(0 8px 10px #28489624);
+}
+
+.community-intro h1 {
+  font-size: clamp(2.25rem, 5vw, 3.35rem);
+  letter-spacing: -.05em;
+}
+
+.community-intro p {
+  color: var(--ink-2);
+  margin-top: 13px;
+  text-wrap: balance;
+}
+
+.community-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+}
+
+.community-channels article {
+  display: grid;
+  place-items: center;
+  align-content: start;
+  gap: 22px;
+  padding: 28px 20px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: linear-gradient(160deg, var(--wash), white 48%);
+  box-shadow: var(--shadow-sm);
+}
+
+#wechat { --wash: #e4faf0; }
+#discord { --wash: #edebff; }
+
+.community-channels h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.35rem;
+}
+
+.community-channels h2 svg { width: 30px; }
+
+.wechat-qr, .discord-invite img {
+  width: min(100%, 272px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.discord-invite {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 272px);
+  gap: 12px;
+}
+
+.discord-invite a {
+  color: var(--blue);
+  font-size: .9rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+
+.page-contact footer { justify-content: space-between; gap: 20px; }
+.page-contact .footer-links a { color: var(--ink-2); }
+.page-contact .footer-links a:hover { color: var(--blue); }
+
+
+@media (max-width: 740px) {
+  .community-intro { padding-block: 36px 26px; }
+  .community-art { max-width: 272px; }
+  .community-intro p { font-size: .91rem; }
+  .community-channels { grid-template-columns: 1fr; gap: 12px; }
+  .community-channels article {
+    gap: 12px;
+    padding: 16px;
+    border-radius: var(--r-lg);
+  }
+  .community-channels h2 { font-size: 1.12rem; gap: 8px; }
+  .community-channels h2 svg { width: 26px; }
+  .page-contact footer { margin-top: 36px; justify-content: center; }
+  .page-contact .footer-links { gap: 12px 20px; justify-content: center; }
+}

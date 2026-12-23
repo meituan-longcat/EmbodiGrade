@@ -1,0 +1,238 @@
+.icl-options {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+#icl-example {
+  align-items: stretch;
+}
+
+#icl-example .dim-pair-card {
+  height: 100%;
+}
+
+#icl-example .dim-pair-arrow {
+  align-self: center;
+  margin-top: 0;
+}
+
+.icl-demo-stage,
+#icl-scene {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.icl-demo-stage {
+  position: relative;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+#icl-demo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  border-radius: 0;
+}
+
+#icl-demo .thumbnail {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#icl-demo .thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+  border-radius: 0;
+  display: block;
+}
+
+.icl-inline-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #111827;
+}
+
+.icl-inline-player video,
+#icl-demo-video,
+.icl-inline-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: pointer;
+  background: #0f172a;
+}
+
+.icl-inline-player .safety-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: rgba(255, 255, 255, .90);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(15, 23, 42, .08);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(3px);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.icl-inline-player:hover .safety-controls,
+.icl-inline-player:focus-within .safety-controls,
+.icl-inline-player.is-paused .safety-controls {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.icl-inline-player .film-btn {
+  order: 1;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.icl-inline-player .safety-timeline {
+  order: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-column: auto;
+}
+
+.icl-inline-player .safety-time {
+  order: 3;
+  flex: none;
+  font-size: .64rem;
+}
+
+.icl-inline-player .film-scrub-wrap,
+.icl-inline-player .film-scrub {
+  height: 20px;
+}
+
+.icl-inline-player .film-track {
+  height: 5px;
+}
+
+.icl-inline-player .safety-close-replay {
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  font-size: 1rem;
+}
+
+#icl-demo[hidden],
+#icl-demo-player[hidden] {
+  display: none;
+}
+
+#icl-scene {
+  height: auto;
+}
+
+#icl-example .dim-pair-card figcaption {
+  flex: 1 1 auto;
+  margin-top: 0;
+}
+
+#icl-instruction {
+  margin-top: 6px;
+  color: var(--body);
+  font-size: .92rem;
+}
+
+.icl-panel-footer {
+  margin-top: 12px;
+  text-align: end;
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+#icl .wall-tools {
+  margin: 0 0 8px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.icl-wall-display {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+#icl-wall-label {
+  flex-wrap: wrap;
+  gap: 2px 15px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+#icl .wall-track {
+  width: max-content;
+  display: flex;
+}
+
+.icl-scene-prompt {
+  margin-top: 0;
+  font-size: .77rem;
+  line-height: 1.42;
+  color: var(--body);
+}
+
+.icl-prompt-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: .66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--blue-tint);
+  color: var(--blue);
+  border: 1px solid var(--blue-border);
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+
+#icl .mosaic-wall.compact {
+  width: max-content;
+  flex: none;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: 152px;
+}
+
+@media (max-width: 768px) {
+  .icl-scene-prompt {
+    font-size: .74rem;
+  }
+
+  #icl .mosaic-wall.compact {
+    grid-auto-columns: 96px;
+  }
+}
