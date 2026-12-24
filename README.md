@@ -6,7 +6,7 @@
   <a href="https://meituan-longcat.github.io/EmbodiGrade/"><img src="assets/images/embodigrade-mark.svg" width="18" height="18" alt="">&nbsp;<strong>Website</strong></a> ·
   <a href="https://arxiv.org/abs/2612.34004"><strong>📄&nbsp;Paper</strong></a> ·
   <a href="https://huggingface.co/datasets/meituan-longcat/EmbodiGrade"><strong>🤗&nbsp;Hugging&nbsp;Face</strong></a> ·
-  <a href="#benchmark-results"><strong>🏆&nbsp;Leaderboard</strong></a>
+  <a href="https://meituan-longcat.github.io/EmbodiGrade/leaderboard.html"><strong>🏆&nbsp;Leaderboard</strong></a>
 </p>
 
 **If a robot can pick up a cup, can it serve tea and cake for two?** EmbodiGrade tests whether robots can graduate from lab skills to real work. Here, that means pouring the tea, setting out the cake and serving both guests without spilling.
