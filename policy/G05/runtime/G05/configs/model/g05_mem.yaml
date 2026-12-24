@@ -1,0 +1,40 @@
+# Modified by EmbodiGrade contributors from GalaxeaVLA revision 89f2322.
+# The G0.5 visual memory variant inherits g05 and makes two changes for g05_pretrain_mem.
+# 1. The action expert uses full attention every fourth layer and linear attention elsewhere.
+#    Loading these weights into the all-full-attention model leaves 108 self_attn keys
+#    missing and 162 linear_attn keys unexpected.
+# 2. pretrained_ckpt points to the local memory checkpoint.
+# Use `override /model: g05_mem` in the task config or `model=g05_mem` on the command line.
+defaults:
+  - g05
+  - _self_
+
+pretrained_ckpt: checkpoints/g05_pretrain_mem.pt
+
+model_arch:
+  action_expert:
+    layer_types:
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention
+      - linear_attention
+      - linear_attention
+      - linear_attention
+      - full_attention

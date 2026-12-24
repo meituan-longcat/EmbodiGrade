@@ -1,0 +1,9 @@
+# Offline evaluation and dataset tools, tested with Python 3.12.
+av==19.0.2
+msgpack==1.2.1
+msgpack-numpy==0.4.8
+numpy==2.5.1
+pyarrow==23.0.0
+pyzmq==27.1.0
+scipy==1.17.0
+websockets==15.0.1

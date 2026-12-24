@@ -1,0 +1,12 @@
+[submodule "third_party/IsaacLab"]
+	path = third_party/IsaacLab
+	url = https://github.com/isaac-sim/IsaacLab.git
+	shallow = true
+[submodule "third_party/pyroki"]
+	path = third_party/pyroki
+	url = https://github.com/chungmin99/pyroki.git
+	shallow = true
+[submodule "third_party/jaxls"]
+	path = third_party/jaxls
+	url = https://github.com/brentyi/jaxls.git
+	shallow = true

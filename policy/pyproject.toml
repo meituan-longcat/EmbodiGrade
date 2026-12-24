@@ -1,0 +1,67 @@
+[project]
+name = "embodigrade-few-shot"
+version = "0.0.0"
+description = "Shared evaluation and policy tools for EmbodiGrade Few-Shot"
+requires-python = "==3.12.*"
+# These entries select the sources for EmbodiGrade's local and index-specific libraries.
+dependencies = [
+    "embodigrade",
+    "isaaclab",
+    "isaaclab-contrib",
+    "isaaclab-newton",
+    "isaaclab-ov",
+    "isaaclab-physx",
+    "jaxls",
+    "omniverseclient",
+    "pyroki",
+    "torch",
+    "torchvision",
+    "usd-exchange",
+]
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+explicit = false
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+index-strategy = "unsafe-best-match"
+prerelease = "allow"
+override-dependencies = [
+    "jaxls",
+    "coverage==7.4.4",
+    "numpy==2.5.1",
+    "websockets==15.0.1",
+]
+python-preference = "only-managed"
+
+[tool.uv.sources]
+embodigrade = { path = "..", editable = true }
+"isaaclab-contrib" = { path = "../third_party/IsaacLab/source/isaaclab_contrib", editable = true }
+"isaaclab-newton" = { path = "../third_party/IsaacLab/source/isaaclab_newton", editable = true }
+pyroki = { path = "../third_party/pyroki" }
+jaxls = { path = "../third_party/jaxls" }
+isaaclab = { path = "../third_party/IsaacLab/source/isaaclab", editable = true }
+omniverseclient = { index = "nvidia" }
+usd-exchange = { index = "nvidia" }
+"isaaclab-ov" = { path = "../third_party/IsaacLab/source/isaaclab_ov", editable = true }
+"isaaclab-physx" = { path = "../third_party/IsaacLab/source/isaaclab_physx", editable = true }
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' and platform_machine == 'AMD64'" },
+]
+torchvision = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' and platform_machine == 'x86_64'" },
+    { index = "pytorch-cu128", marker = "sys_platform == 'linux' and platform_machine == 'AMD64'" },
+]

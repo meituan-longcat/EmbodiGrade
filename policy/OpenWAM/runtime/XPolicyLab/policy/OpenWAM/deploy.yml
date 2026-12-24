@@ -1,0 +1,44 @@
+policy_name: OpenWAM
+protocol: ws
+host: localhost
+port: null
+
+bench_name: null
+task_name: null
+ckpt_name: null
+env_cfg_type: null
+seed: null
+action_type: null
+gpu_id: null
+eval_batch: false
+ws_ping_interval_s: null
+ws_ping_timeout_s: null
+
+# Filled by setup_eval_policy_server.sh from OPENWAM_* environment variables.
+source_root: null
+checkpoint_path: null
+normalization_stats_path: null
+# Optional dual_yam evaluation selector. Without it, keep the native latest-
+# weights behavior for legacy evaluations.
+checkpoint_optimizer_step: null
+# Select the epoch checkpoint protocol for Dual-YAM simulation or the physical ARX-X5.
+# Never treats an intermediate checkpoint as a completed/final experiment.
+checkpoint_protocol: null
+checkpoint_epoch: null
+# Use the full-command label for a matching Dual-YAM or ARX-X5 checkpoint.
+full_command_target: next_state
+
+# RoboDojo/OpenWAM inference contract.
+device: cuda:0
+mixed_precision: bf16
+height: 384
+width: 320
+action_num_frames: 33
+video_num_frames: 9
+replan_steps: 32
+denoise_steps: 10
+dit_cache: true
+default_instruction: follow the instruction
+# RGB is the XPolicyLab default. Set bgr only for a checkpoint whose native
+# training dataloader decoded cv2-encoded RGB JPEGs with PIL.
+input_color_order: rgb

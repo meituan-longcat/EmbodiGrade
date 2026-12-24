@@ -1,0 +1,71 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "OpenWAM",
+  "runner": "torchrun",
+  "entry": "XPolicyLab/policy/OpenWAM/sft/full_command_train_entry.py",
+  "launcher_argv": [
+    "--nnodes",
+    "{nodes}",
+    "--node_rank",
+    "{node_rank}",
+    "--nproc_per_node",
+    "{gpu_count}",
+    "--master_addr",
+    "{master_addr}",
+    "--master_port",
+    "{master_port}"
+  ],
+  "argv": [
+    "--config-path",
+    "{config_dir}",
+    "--config-name",
+    "{config_name}",
+    "dataloader.dataset_dir={dataset}",
+    "dataloader.normalization_stats_path={normalization}",
+    "training.finetune_ckpt_path={weights}",
+    "training.output_path={output}",
+    "dataloader.embodiment={embodiment}",
+    "training.warmup_ratio={warmup_ratio}",
+    "training.save_steps={micro_steps}"
+  ],
+  "env": {
+    "OPENWAM_SOURCE_ROOT": "{source}",
+    "OPENWAM_DATASET_ROOT": "{dataset}",
+    "XPOLICYLAB_V12_DATA_REVISION": "promptfix_20261101",
+    "OPENWAM_DUAL_YAM_REAL": "1",
+    "OPENWAM_FULL_COMMAND_TARGET": "dual_yam_full_command_v1",
+    "OPENWAM_IDENTITY_MODE": "metadata",
+    "OPENWAM_ACCUMULATION_MODE": "native_epoch",
+    "WANDB_MODE": "disabled",
+    "OPENWAM_DATASET_CONTRACT": "{dataset_contract}",
+    "OPENWAM_DUAL_YAM_SIM": "{is_sim}",
+    "OPENWAM_OPT_CHECKPOINT_INTERVAL": "0",
+    "OPENWAM_MICRO_STEPS_PER_EPOCH": "{micro_steps}",
+    "OPENWAM_OPT_STEPS_PER_EPOCH": "{optimizer_steps}",
+    "OPENWAM_NUM_EPOCHS": "10",
+    "OPENWAM_V12_EPOCH_CHECKPOINTS": "1",
+    "OPENWAM_SCHEDULER_HORIZON": "60000"
+  },
+  "resume_argv": [
+    "training.finetune_ckpt_path=null",
+    "training.resume_ckpt_path={resume_state}"
+  ],
+  "parameters": {
+    "dual_yam": {
+      "embodiment": "dual_yam",
+      "dataset_contract": "dual_yam_sim_v1_2",
+      "is_sim": "1",
+      "micro_steps": "19586",
+      "optimizer_steps": "2449",
+      "warmup_ratio": "0.05"
+    },
+    "arx_x5": {
+      "embodiment": "arx_x5",
+      "dataset_contract": "arx-x5-real",
+      "is_sim": "0",
+      "micro_steps": "2407",
+      "optimizer_steps": "301",
+      "warmup_ratio": "0.005016666666666667"
+    }
+  }
+}

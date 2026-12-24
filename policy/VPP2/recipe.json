@@ -1,0 +1,51 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "VPP2",
+  "runner": "bash",
+  "entry": "scripts/train.sh",
+  "argv": [
+    "--config",
+    "{config}",
+    "paths.wan={wan}",
+    "paths.data={dataset}",
+    "data.train.video_root={dataset}",
+    "data.train.metadata_path={metadata}",
+    "data.train.pretrained_norm_stats={normalization}",
+    "paths.video_init={weights}",
+    "model.dit_checkpoint_path={weights}",
+    "paths.action_init={action_init}",
+    "model.action_dit_pretrained_path={action_init}",
+    "output_dir={output}",
+    "gradient_accumulation_steps={accumulation}",
+    "warmup_steps={warmup}",
+    "max_steps={max_steps}",
+    "stop_after_steps={stop_step}"
+  ],
+  "env": {
+    "VPP2_TRAIN_MODULE": "vpp2.cli",
+    "VPP2_ACCELERATE_CONFIG": "{accelerate_config}",
+    "NNODES": "{nodes}",
+    "NPROC_PER_NODE": "{gpu_count}",
+    "NODE_RANK": "{node_rank}",
+    "MASTER_ADDR": "{master_addr}",
+    "MASTER_PORT": "{master_port}",
+    "VPP2_ZERO_STAGE": "{zero_stage}"
+  },
+  "parameters": {
+    "dual_yam": {
+      "accumulation": "3",
+      "warmup": "500",
+      "max_steps": "6540",
+      "stop_step": "null",
+      "zero_stage": "1"
+    },
+    "arx_x5": {
+      "world_size": 16,
+      "accumulation": "6",
+      "warmup": "0",
+      "max_steps": "2690",
+      "stop_step": "807",
+      "zero_stage": "2"
+    }
+  }
+}

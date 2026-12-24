@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1120" fill="none" role="img" aria-labelledby="title">
+  <title id="title">EmbodiGrade</title>
+  <defs>
+    <linearGradient id="crown" x1="0" y1="0" x2="1" y2=".32">
+      <stop stop-color="#2d57b8"/>
+      <stop offset=".52" stop-color="#1b397f"/>
+      <stop offset="1" stop-color="#102559"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".85" y2=".65">
+      <stop stop-color="#39548f"/>
+      <stop offset="1" stop-color="#112452"/>
+    </linearGradient>
+    <linearGradient id="shell" x2=".2" y2="1">
+      <stop stop-color="#f5f7ff"/>
+      <stop offset="1" stop-color="#a9beef"/>
+    </linearGradient>
+    <radialGradient id="porcelain" cx=".5" cy=".42" r=".68">
+      <stop offset=".54" stop-color="white"/>
+      <stop offset="1" stop-color="#dae4fd"/>
+    </radialGradient>
+    <linearGradient id="reflection" x2="1" y2="0">
+      <stop stop-color="#a5c1ff" stop-opacity=".94"/>
+      <stop offset="1" stop-color="#4c7bd7" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="eye" x2="0" y2="1">
+      <stop stop-color="#53ffaa"/>
+      <stop offset=".58" stop-color="#03eba0"/>
+      <stop offset="1" stop-color="#00b49b"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#ffd338"/>
+      <stop offset=".45" stop-color="#ffae00"/>
+      <stop offset="1" stop-color="#ed7800"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(-70 -80)">
+    <g fill="#061431">
+      <rect x="449" y="1049" width="310" height="121" rx="61"/>
+      <rect x="137" y="722" width="918" height="202" rx="62"/>
+      <rect x="193" y="493" width="826" height="644" rx="261"/>
+    </g>
+    <path fill="url(#rim)" d="M200 752h-5q-31 0-31 36v69q0 36 36 36zm808 9q23 0 23 34v63q0 34-23 34z"/>
+    <path fill="#90acf1" d="M164 806v-19q0-35 36-35v15q-28 0-36 39zm844-45q23 0 23 34v12q-5-26-23-30z"/>
+    <rect x="226" y="529" width="760" height="573" rx="227" fill="url(#shell)"/>
+    <path fill="url(#porcelain)" d="M226 756a227 227 0 0 1 227-227l403 20q-108 13-179 65 293-109 293 147v28q0 263-220 263H475q-198 0-249-212z"/>
+    <path fill="#fff" d="M274 663q7-40 66-81c34-24 82-16 48 10l-90 77q-26 18-24-6zm565 325c17-15 55-44 65-35 15 12-29 48-56 52-15 2-22-6-9-17z"/>
+    <rect x="316" y="631" width="586" height="332" rx="152" fill="#04112e"/>
+    <path fill="url(#reflection)" d="M370 706q35-59 105-59h120q-7 18-70 18h-42q-48 0-97 46-22 14-16-5z"/>
+    <g fill="url(#eye)">
+      <rect x="442" y="705" width="108" height="185" rx="54"/>
+      <rect x="678" y="705" width="108" height="185" rx="54"/>
+    </g>
+    <g fill="#edfff5">
+      <ellipse cx="476" cy="748" rx="16" ry="27" transform="rotate(37 476 748)"/>
+      <ellipse cx="712" cy="748" rx="16" ry="27" transform="rotate(37 712 748)"/>
+    </g>
+    <path fill="#061431" d="m304 548 25-74-211-85q-37-20 10-47L645 119q25-12 51 0l397 196q39 24 2 46L895 464l30 92-58-5q-26-2-190 63L420 554q-58-13-116 13z"/>
+    <path fill="url(#rim)" d="m336 536 36-101q225 41 408 129l-94 34q-246-78-301-70-22 0-49 8z"/>
+    <path fill="url(#crown)" d="M158 361 650 151q22-10 39 0l377 193q9 5-3 10L688 463 161 371q-18-4-3-10z"/>
+    <ellipse fill="#91b4ff" cx="402" cy="283" rx="135" ry="12" transform="rotate(-22 402 283)"/>
+    <g stroke-linecap="round">
+      <path d="M638 318q292-5 402 78" stroke="#04112f" stroke-width="62"/>
+      <path d="M637 314c442-10 466 79 459 278" stroke="#d96900" stroke-width="49"/>
+      <path d="M637 310c456-9 473 85 466 277" stroke="#ffae03" stroke-width="35"/>
+      <path d="M904 319q79 9 115 31" stroke="#fff1b4" stroke-width="8"/>
+    </g>
+    <circle cx="638" cy="322" r="55" fill="#031332"/>
+    <circle cx="638" cy="315" r="51" fill="url(#gold)"/>
+    <path fill="#fff5cc" d="M603 300q8-28 40-26 21 7-6 17-15 4-25 17-12 8-9-8z"/>
+    <path d="M1096 598c-85 56-59 184-2 184 62 0 89-128 2-184z" fill="url(#gold)" stroke="#d46b00" stroke-width="11"/>
+    <path d="M1073 650q-13 21-7 59 2 13 7-13l10-44q-1-15-10-2z" fill="#fff2bb"/>
+    <ellipse cx="1096" cy="601" rx="47" ry="42" fill="#d56400"/>
+    <ellipse cx="1092" cy="596" rx="36" ry="29" fill="url(#gold)" transform="rotate(-23 1092 596)"/>
+    <path fill="#fff5cc" d="M1068 588q12-20 25-12 4 4-7 9l-12 10q-9 4-6-7z"/>
+  </g>
+</svg>

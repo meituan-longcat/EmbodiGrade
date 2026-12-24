@@ -1,0 +1,86 @@
+run_id: dual-yam-joint
+run_root_dir: work_dirs/starvla
+seed: 0
+wandb_entity: null
+wandb_project: embodigrade
+is_debug: false
+version_id: '0.21'
+framework:
+  name: QwenPI_v3
+  qwenvl:
+    base_vlm: Qwen/Qwen3-VL-4B-Instruct
+    attn_implementation: sdpa
+    vl_hidden_dim: 2560
+    num_vl_layers: 36
+  action_model:
+    action_model_type: LayerwiseFM
+    action_dim: 14
+    state_dim: 14
+    action_horizon: 50
+    repeated_diffusion_steps: 2
+    num_inference_timesteps: 4
+    add_pos_embed: true
+    max_seq_len: 1024
+    num_target_vision_tokens: 32
+    noise_beta_alpha: 1.5
+    noise_beta_beta: 1.0
+    noise_s: 0.999
+    num_timestep_buckets: 1000
+    diffusion_model_cfg:
+      action_dit_hidden_dim: 1024
+      dropout: 0.2
+      final_dropout: true
+      interleave_self_attention: true
+      norm_type: ada_norm
+      positional_embeddings: null
+      attention_head_dim: 64
+      num_layers: 36
+      input_embedding_dim: 1024
+      cross_attention_dim: 1024
+      num_attention_heads: 16
+    future_action_window_size: 49
+    past_action_window_size: 0
+datasets:
+  vla_data:
+    dataset_py: lerobot_datasets
+    include_state: true
+    video_backend: torchvision_av
+    data_root_dir: work_dirs/starvla-native-data
+    data_mix: robodojo_arx_x5_h50_q99
+    action_type: abs_qpos
+    per_device_batch_size: 8
+    num_workers: 2
+    load_all_data_for_training: false
+    obs_image_size:
+    - 224
+    - 224
+    lerobot_version: v2.0
+trainer:
+  max_train_steps: 14712
+  num_warmup_steps: 736
+  save_interval: 4904
+  eval_interval: 1000000
+  learning_rate:
+    base: 1.0e-05
+    qwen_vl_interface: 1.0e-05
+    action_model: 0.0001
+    project_layers: 0.0001
+  lr_scheduler_type: cosine_with_min_lr
+  scheduler_specific_kwargs:
+    min_lr: 5.0e-07
+  freeze_modules: ''
+  loss_scale:
+    vla: 1.0
+  max_grad_norm: 1.0
+  weight_decay: 0.0
+  logging_frequency: 10
+  gradient_clipping: 1.0
+  gradient_accumulation_steps: 1
+  optimizer:
+    name: AdamW
+    betas:
+    - 0.9
+    - 0.95
+    eps: 1.0e-08
+    weight_decay: 1.0e-08
+  is_resume: false

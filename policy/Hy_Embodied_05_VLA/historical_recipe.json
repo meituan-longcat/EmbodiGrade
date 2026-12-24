@@ -1,0 +1,24 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "Hy_Embodied_05_VLA",
+  "runner": "torchrun",
+  "entry": "hy_vla/train.py",
+  "launcher_argv": [
+    "--nnodes={nodes}",
+    "--nproc-per-node={gpu_count}",
+    "--node_rank={node_rank}",
+    "--master_addr={master_addr}",
+    "--master_port={master_port}"
+  ],
+  "argv": [
+    "--config-path={config_dir}",
+    "--config-name",
+    "{config_name}",
+    "dataset.hdf5_dir={dataset}",
+    "dataset.mean_std_path={normalization}",
+    "model.vla_model_path={weights}",
+    "model.vlm_model_path={backbone}",
+    "ckpt_save_dir={output}",
+    "resume_ckpt=null"
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "StarVLA",
+  "runner": "accelerate",
+  "entry": "starVLA/training/train_starvla.py",
+  "launcher_argv": [
+    "--num_machines={nodes}",
+    "--num_processes={world_size}",
+    "--machine_rank={node_rank}",
+    "--main_process_ip={master_addr}",
+    "--main_process_port={master_port}",
+    "--mixed_precision=bf16",
+    "--dynamo_backend=no"
+  ],
+  "argv": [
+    "--config_yaml",
+    "{config}",
+    "--datasets.vla_data.data_root_dir",
+    "{dataset}",
+    "--framework.qwenvl.base_vlm",
+    "{weights}",
+    "--run_root_dir",
+    "{output}",
+    "--trainer.max_train_steps",
+    "{max_steps}",
+    "--trainer.save_interval",
+    "{save_steps}",
+    "--trainer.num_warmup_steps",
+    "{warmup}",
+    "--trainer.eval_interval",
+    "1000000",
+    "--trainer.is_resume",
+    "false",
+    "--datasets.vla_data.per_device_batch_size",
+    "8",
+    "--datasets.vla_data.num_workers",
+    "2",
+    "--datasets.vla_data.load_all_data_for_training",
+    "false",
+    "--datasets.vla_data.video_backend",
+    "torchvision_av",
+    "--trainer.logging_frequency",
+    "10",
+    "--framework.qwenvl.attn_implementation",
+    "sdpa",
+    "--run_id",
+    "{run_name}"
+  ],
+  "resume_argv": [
+    "--trainer.validation_resume",
+    "true"
+  ],
+  "env": {
+    "STARVLA_XPOLICY_DATASET_NAME": "{view}",
+    "STARVLA_XPOLICY_DATA_MIX": "robodojo_arx_x5_h50_q99",
+    "ACCELERATE_GRADIENT_ACCUMULATION_STEPS": "2",
+    "WANDB_MODE": "offline"
+  },
+  "parameters": {
+    "dual_yam": {
+      "max_steps": "14712",
+      "save_steps": "4904",
+      "warmup": "736",
+      "view": "dual_yam_v1_2_promptfix_train_direct",
+      "run_name": "dual-yam-joint"
+    },
+    "arx_x5": {
+      "max_steps": "6040",
+      "save_steps": "604",
+      "warmup": "604",
+      "view": "arx_x5_v1_4_real_train_direct",
+      "run_name": "arx-x5-joint"
+    }
+  }
+}

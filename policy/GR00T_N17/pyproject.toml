@@ -1,0 +1,42 @@
+[project]
+name = "embodigrade-policy-gr00t-n17"
+version = "0.1.0"
+requires-python = "==3.10.*"
+dependencies = [
+    "gr00t",
+    "xpolicylab",
+    "accelerate==1.12.0",
+    "torchcodec==0.4.0+cu128",
+    "flash-attn==2.7.4.post1",
+    "huggingface-hub==0.36.2",
+    "opencv-python-headless==4.11.0.86",
+    "tensorrt-cu12==11.3.0.99",
+    "pandas==2.2.3",
+    "pyarrow==23.0.0",
+    "websockets==16.1.1",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[tool.uv.sources]
+gr00t = { path = "runtime/XPolicyLab/policy/GR00T_N17/gr00t_n17", editable = true }
+xpolicylab = { path = "runtime/XPolicyLab", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+torchcodec = { index = "pytorch-cu128" }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.7cxx11abiFALSE-cp310-cp310-linux_x86_64.whl" }
+tensorrt-cu12 = { index = "nvidia" }
+tensorrt-cu12-bindings = { index = "nvidia" }
+tensorrt-cu12-libs = { index = "nvidia" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+explicit = true

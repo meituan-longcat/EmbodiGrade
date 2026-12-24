@@ -1,0 +1,25 @@
+{
+  "schema": "embodigrade-native-training-recipe/1",
+  "model": "Xiaomi_Robotics_1",
+  "parameters": {
+    "dual_yam": {"contract": "dual_yam_sim_v1_2", "protocol": "dual_yam_v12_epoch_v1"},
+    "arx_x5": {"contract": "arx-x5-real", "protocol": "arx_x5_real_v14_epoch_v1"}
+  },
+  "runner": "bash",
+  "entry": "embodigrade_train.sh",
+  "argv": [
+    "{config}", "{dataset}", "{weights}", "{qwen}", "{output}",
+    "{nodes}", "{gpu_count}", "{node_rank}", "{master_addr}", "{master_port}"
+  ],
+  "resume_argv": ["--resume"],
+  "env": {
+    "MIBOT_DUAL_YAM_DATASET_CONTRACT": "{contract}",
+    "MIBOT_V12_CHECKPOINT_PROTOCOL": "{protocol}",
+    "MIBOT_WRITE_LEGACY_ASSET_CONFIG": "0",
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "WANDB_MODE": "disabled",
+    "TOKENIZERS_PARALLELISM": "false",
+    "MAX_LENGTH": "20000"
+  }
+}

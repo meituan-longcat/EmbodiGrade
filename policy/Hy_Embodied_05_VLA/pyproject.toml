@@ -1,0 +1,30 @@
+[project]
+name = "embodigrade-policy-hy-embodied-05-vla"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "hy-vla",
+    "xpolicylab",
+    "torch==2.7.1",
+    "torchvision==0.22.1",
+    "transformers==4.57.0",
+    "flash-attn==2.7.4.post1",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# The native training code uses headless OpenCV via XPolicyLab.
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
+
+[tool.uv.sources]
+hy-vla = { path = "runtime/XPolicyLab/policy/Hy_Embodied_05_VLA/native_hy", editable = true }
+xpolicylab = { path = "runtime/XPolicyLab", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1+cu12torch2.7cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

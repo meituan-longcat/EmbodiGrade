@@ -1,0 +1,25 @@
+# Basic experiment configuration
+policy_name: GR00T_N17
+protocol: ws
+host: localhost
+port: 6000
+bench_name: null
+task_name: null
+ckpt_name: null
+env_cfg_type: null
+seed: null
+action_type: joint
+gpu_id: null
+eval_batch: false
+
+# Model / checkpoint configuration (local paths relative to policy/GR00T_N17/)
+embodiment_tag: NEW_EMBODIMENT
+# Finetuned step under work_dirs/<ckpt_name>/; null = auto-resolve + checkpoint_num
+checkpoint_num: last
+model_dir: null
+# Cosmos backbone for processor; HuggingFace repo id (auto-download) or relative local path
+cosmos_model_path: null
+default_prompt: Perform the robot manipulation task.
+
+# uv environment for policy server (use eval.sh policy_conda_env=uv)
+policy_uv_env_path: gr00t_n17

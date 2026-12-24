@@ -1,0 +1,7 @@
+defaults:
+  - robodojo_hdf5
+
+# Independent legacy1054 real selection. Source EEF is verified legacy gripper,
+# NOT the simulator v1.2 TCP frame. Commands and measured EEF share timestamp t.
+use_action_eef: True
+action_eef_contract: dual_yam_real_v1_legacy1054_20261101

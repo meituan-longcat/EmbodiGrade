@@ -1,0 +1,23 @@
+{
+  "resume": false,
+  "num_workers": 8,
+  "job_name": "internvla_a15_dual_yam",
+  "seed": 42,
+  "batch_size": 8,
+  "steps": 12260,
+  "save_freq": 1226,
+  "log_freq": 1,
+  "dataset": {
+    "type": "internvla_a1_5",
+    "repo_id": "train",
+    "action_mode": "delta",
+    "use_external_stats": true,
+    "video_backend": "torchcodec",
+    "dist_loading": false,
+    "tokenize_state": true,
+    "use_fast_action_tokens": true
+  },
+  "wandb": {
+    "enable": false
+  }
+}
