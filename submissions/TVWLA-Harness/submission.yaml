@@ -1,0 +1,58 @@
+# EmbodiGrade Official Evaluation Submission Manifest
+# Target path: submissions/TVWLA-Harness/submission.yaml
+schema_version: "1.0"
+protocol_version: "1.0"
+generated_at: "2026-12-26T17:51:26Z"
+
+submission:
+  model_slug: "TVWLA-Harness"
+  team_name: "WanrenAI"
+  organization: "WanrenAI"
+  contact_email: "Haojae@163.com"
+  tracks: ["zero-shot"]
+  model_categories: ["Agent"]
+  category_tag: "Agent"
+  runtime_interface: "websocket"
+  code_repo_url: "https://github.com/Haojae/TVWLA-Harness"
+  paper_url: "N/A"
+
+method_summary: |
+  TVWLA-Harness is a 100% self-developed, task-agnostic 3D dual-arm manipulation agent operating
+  exclusively over the official sim.tools/1 WebSocket interface with the 7 standard robot tools
+  (info, get_observation, forward_kinematics, solve_ik, plan, move, done) and zero depth channels.
+  It combines (1) a depth-less calibrated multi-view 3D space-carving visual-hull and epipolar
+  stereo reconstruction engine with texture-adaptive tabletop background filtering, active
+  wrist-camera stereo, and close-range pre-grasp refinement (backed by frozen local
+  GroundingDINO-base, OWLv2-base, and SAM 2.1 weights), (2) a zero-budget kinematic, pitched-wrist
+  reach extension, 2D grid A* obstacle bypass, held-payload clearance, and swept-path collision
+  pre-check engine with Roll/Pitch-locked Cartesian compilation and explicit settle-row execution,
+  (3) a safety-first generic dual-arm skill library (high-clearance pick-place, upright transport,
+  spout-pivoted controlled pouring, simultaneous bimanual execution/handover, articulated
+  manipulation, 6-DoF reorient pick-place, planar push/press/twist, and free Cartesian waypoints),
+  and (4) a single frozen unified VLM planner with optional reference-image alignment and
+  closed-loop multi-view verification.
+
+track_parameters:
+  zero-shot:
+    eval_seeds: [0]
+    training_epochs: 0
+
+third_party_foundation_api:
+  used: true
+  provider: "OpenAI-compatible Responses API (disclosed per official isolated cluster route)"
+  model_id: "gpt-6.3-astra"
+  pinned_version: "gpt-6.3-astra (response-level version/fingerprint archived per episode)"
+  inference_params: "reasoning.effort=high, stream=true, store=false, image_detail=high"
+
+agent_track_disclosure:
+  fixed_harness_and_tools: true
+  no_task_specific_routing: true
+  open_dev_logs_url: "https://github.com/Haojae/TVWLA-Harness/blob/main/DEV_LOG.md"
+  general_skill_library_inventory: "https://github.com/Haojae/TVWLA-Harness/blob/main/tvwla_harness/skills.py"
+
+compliance:
+  single_fixed_system: true
+  no_rollout_feedback_iteration: true
+  three_day_artifact_release: true
+  protocol_acknowledged: true
+  verification_status: "pending_official_evaluation"
