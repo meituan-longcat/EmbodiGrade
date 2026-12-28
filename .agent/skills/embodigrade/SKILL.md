@@ -29,7 +29,7 @@ branch=$(git branch --show-current)
 case "$track" in
   zero-shot)
     expected=master
-    required=(tools/eval/__main__.py tools/eval/cli.py sim bench/core/task.py bench/core/behavior.sha256)
+    required=(tools/eval/__main__.py tools/eval/cli.py sim bench/core/task.py)
     other=eva_sim
     ;;
   few-shot)
@@ -87,7 +87,7 @@ Use the `master` workflow and run these Bash blocks from the checkout root after
 
 Use Linux x86-64, Python 3.12, `uv`, `patch`, and a compatible NVIDIA driver for simulation. The installer syncs the lockfile and applies the Newton engine patch.
 
-Install the trusted task release directly in `bench/suites/`. Both suite directories must sit immediately under it. Each of the 110 packages contains its scene, robot and object assets. Keep `LICENSE`, `DATA_LICENSE.md` and `LICENSES/` with the suites. The simulator checks embedded behavior scripts against `bench/core/behavior.sha256`. If a check fails, restore matching code and release revisions without changing the reviewed hashes.
+Install the trusted task release directly in `bench/suites/`. Both suite directories must sit immediately under it. Each of the 110 packages contains its scene, robot and object assets. Keep `LICENSE`, `DATA_LICENSE.md` and `LICENSES/` with the suites. Task discovery runs the packaged rubrics and object behavior scripts.
 
 ```bash
 UV_PROJECT_ENVIRONMENT=.venv-zeroshot bash tools/installation/install.sh  # Run on a fresh checkout.

@@ -160,7 +160,7 @@ Set `HF_ROOT` to the absolute path of the downloaded `EmbodiGrade-data` director
 
 ### Task packages
 
-Install the [Zero-Shot suites](https://github.com/meituan-longcat/EmbodiGrade/blob/master/bench/suites/README.md#download-and-install) in `bench/suites/` on `master`. Use trusted packages because discovery executes the task rubrics. Each scene includes its own robot and objects. The loader checks behavior scripts against `bench/core/behavior.sha256`. Use matching code and data revisions if this check fails.
+Install the [Zero-Shot suites](https://github.com/meituan-longcat/EmbodiGrade/blob/master/bench/suites/README.md#download-and-install) in `bench/suites/` on `master`. Each scene includes its own robot and objects. Use trusted packages because discovery executes the task rubrics and object behavior scripts.
 
 ### Data and checkpoints
 

@@ -1,4 +1,4 @@
-"""Evaluate a WebSocket policy or a sandboxed SDK agent on EmbodiGrade tasks."""
+"""Evaluate a WebSocket policy, external MCP agent or sandboxed SDK agent on EmbodiGrade tasks."""
 
 import argparse
 import asyncio
@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from ipaddress import IPv4Address
 from pathlib import Path
 
 from bench.core.paths import canonical_task_selector
@@ -43,7 +44,7 @@ def main() -> int:
 
     options = parse_args()
     if options.harness:
-        from tools.eval.agent.agent import run_agent  # noqa: PLC0415 (b) Only SDK agents need the provider stack.
+        from tools.eval.agent.agent import run_agent  # noqa: PLC0415 (b) SDK agents only.
 
         return asyncio.run(run_agent(options))
     for key in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
@@ -51,12 +52,17 @@ def main() -> int:
     return evaluate(options)
 
 
-def parse_args() -> argparse.Namespace:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--policy", help="ws(s):// URL, shared or comma-separated per GPU")
     mode.add_argument("--harness", choices=RUNTIMES, help="SDK agent CLI")
     mode.add_argument("--agent-endpoint", help="HTTP listener for an externally managed agent")
+    parser.add_argument(
+        "--mcp-host",
+        type=IPv4Address,
+        help="bind and advertise this evaluator IPv4 address for remote agent callbacks and inline images",
+    )
     parser.add_argument("--task", "--config", help="benchmark suite name or task package")
     parser.add_argument("--split", default="eval")
     parser.add_argument("--model", type=str.strip, help="agent model ID or policy label")
@@ -126,7 +132,18 @@ def parse_args() -> argparse.Namespace:
     agent.add_argument(
         "--replay-commands", type=Path, help="recorded commands (defaults to the task's reference)"
     )
+    return parser
+
+
+def parse_args() -> argparse.Namespace:
+    parser = _parser()
     args = parser.parse_args()
+    if args.mcp_host is not None:
+        if not args.agent_endpoint:
+            parser.error("--mcp-host requires --agent-endpoint")
+        if args.mcp_host.is_unspecified or args.mcp_host.is_multicast or args.mcp_host.is_reserved:
+            parser.error("--mcp-host must be a specific local unicast IPv4 address")
+        args.mcp_host = str(args.mcp_host)
     if args.robot_tools == "minimal+plan-self":
         args.robot_tools = DEFAULT_ROBOT_TOOLS
     if args.auto_agent_review:

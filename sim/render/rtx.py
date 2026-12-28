@@ -40,6 +40,7 @@ from sim.physics.usd import (
     editable_prim,
     hide_prims,
     lock_joints,
+    normalize_mesh_normals,
     prim_name,
     select_newton_variant,
     set_pose,
@@ -691,23 +692,7 @@ def build_render_stage(task, path: str | Path, physics, *, surfaces=None):
     return cameras
 
 
-def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
-    stage = Usd.Stage.CreateInMemory()
-    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
-    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
-    if task.scene_usd:
-        compose_room(stage, task.scene_usd, task.scene_prim, task.scene_shared, task.room_variants)
-    stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, WORLD).GetPrim())
-    if task.background is not None:
-        _reference(stage, BACKGROUND, *task.background)
-    for obj in task.all_objects:
-        if obj.visible:
-            prim = _reference(
-                stage, f"{WORLD}/{prim_name(obj.name)}", obj.usd_path, obj.pose, obj.scale, True
-            )
-            hide_prims(prim, tuple(path for path in obj.invisible_prims if path != "."))
-            if obj.color is not None:
-                _override_diffuse_color(prim, obj.color)
+def _apply_behavior_render_state(task, physics, stage, numeric_values):
     lamps = []
     for lamp in physics.behaviors:
         if isinstance(lamp, SwitchedLight) and task.object(lamp.obj.name).visible:
@@ -759,6 +744,10 @@ def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
         if not attr:
             raise ValueError(f"Missing authored attribute {path}.{key}")
         attr.Set(value)
+    return lamps
+
+
+def _render_cloth_targets(task, physics, stage):
     compose_cache = UsdGeom.XformCache()
     cloth_targets = []
     for name, (_, _, triangles) in physics.cloths:
@@ -794,6 +783,10 @@ def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
             )
             UsdGeom.Mesh(cloth).GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(local.numpy()))
             cloth_targets.append((name, str(cloth.GetPath()), inv_cloth, local, None))
+    return cloth_targets
+
+
+def _render_particle_state(task, physics, stage, surfaces):
     if surfaces is None:
         surfaces = water_surfaces(task, physics)
     transmissive = False
@@ -852,6 +845,10 @@ def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
     for light in task.lights:
         _light(stage, light)
 
+    return transmissive
+
+
+def _render_robot_stage(task, physics, stage, transmissive):
     robot = task.robot
     set_pose(stage.DefinePrim(RIG, "Xform"), robot.base)
     if robot.assembly_usd:
@@ -893,6 +890,10 @@ def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
             frame.MakeMatrixXform().Set(relative.GetInverse())
             parent = str(frame.GetPath())
         cameras.append(_add_camera(stage, cam, parent, transmissive))
+    return cameras, transmissive
+
+
+def _apply_fixed_frame_poses(task, physics, stage):
     normalize_materials(stage)
     apply_surface_finishes(stage, excluded=(RIG, f"{WORLD}/GeneratedMaterials"))
     for obj in task.all_objects:
@@ -914,6 +915,31 @@ def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
         parent = cache.GetLocalToWorldTransform(prim.GetParent())
         xform.MakeMatrixXform().Set(world if reset else world * parent.GetInverse())
         xform.SetResetXformStack(reset)
+
+
+def _compose_render_stage(task, physics, surfaces, *, numeric_values=None):
+    stage = Usd.Stage.CreateInMemory()
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    if task.scene_usd:
+        compose_room(stage, task.scene_usd, task.scene_prim, task.scene_shared, task.room_variants)
+    stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, WORLD).GetPrim())
+    if task.background is not None:
+        _reference(stage, BACKGROUND, *task.background)
+    for obj in task.all_objects:
+        if obj.visible:
+            prim = _reference(
+                stage, f"{WORLD}/{prim_name(obj.name)}", obj.usd_path, obj.pose, obj.scale, True
+            )
+            hide_prims(prim, tuple(path for path in obj.invisible_prims if path != "."))
+            if obj.color is not None:
+                _override_diffuse_color(prim, obj.color)
+    normalize_mesh_normals(stage)
+    lamps = _apply_behavior_render_state(task, physics, stage, numeric_values)
+    cloth_targets = _render_cloth_targets(task, physics, stage)
+    transmissive = _render_particle_state(task, physics, stage, surfaces)
+    cameras, transmissive = _render_robot_stage(task, physics, stage, transmissive)
+    _apply_fixed_frame_poses(task, physics, stage)
     return stage, cameras, lamps, transmissive, tuple(cloth_targets)
 
 
@@ -1384,14 +1410,46 @@ class RtxRenderer:
     """Path-traced robot cameras over the authored EmbodiGrade materials (the ``sim.render`` contract)."""
 
     def __init__(
-        self, task, physics, *, orthographic_cameras=None, visibility_depth=False, samples_per_pixel=None
+        self,
+        task,
+        physics,
+        *,
+        orthographic_cameras=None,
+        visibility_depth=False,
+        samples_per_pixel=None,
+        rtpt_bounces: tuple[int, int] | None = None,
     ):
+        device, surfaces, stage, transmissive, cloth_targets, lamps = self._prepare_renderer(
+            task, physics, visibility_depth, samples_per_pixel, rtpt_bounces
+        )
+        self._prepare_body_paths(task, physics, stage, orthographic_cameras, transmissive)
+        transform_paths = self._prepare_transform_buffers(
+            stage, device, transmissive, samples_per_pixel, rtpt_bounces
+        )
+        self._start_runtime(
+            task,
+            physics,
+            stage,
+            surfaces,
+            transform_paths,
+            device,
+            samples_per_pixel,
+            lamps,
+            cloth_targets,
+        )
+
+    def _prepare_renderer(self, task, physics, visibility_depth, samples_per_pixel, rtpt_bounces):
         import ovrtx  # noqa: PLC0415 (b) Optional RTX runtime, unused by the tiled backend.
         import ovstage  # noqa: PLC0415 (b) Optional RTX stage runtime, unused by the tiled backend.
 
         device = physics.model.device
         if not device.is_cuda:
             raise ValueError("RTX rendering requires a CUDA simulation device")
+        if rtpt_bounces is not None:
+            if samples_per_pixel is not None:
+                raise ValueError("rtpt_bounces requires real-time path tracing")
+            if len(rtpt_bounces) != 2 or any(type(n) is not int or n < 0 for n in rtpt_bounces):
+                raise ValueError("rtpt_bounces must contain two nonnegative integers")
         surfaces = water_surfaces(task, physics)
         self.numeric_fields = tuple(b for b in physics.behaviors if isinstance(b, NumericOutputs))
         self.numeric_values = _numeric_values(task, self.numeric_fields)
@@ -1406,6 +1464,9 @@ class RtxRenderer:
             depth.GetAttribute("sourceName").Set("XRDepth")
         self._ovrtx = ovrtx
         self._ovstage = ovstage
+        return device, surfaces, stage, transmissive, cloth_targets, lamps
+
+    def _prepare_body_paths(self, task, physics, stage, orthographic_cameras, transmissive):
         labels = list(physics.model.body_label)
         arm_bodies = tuple(
             b for p in task.robot.parts if p.kind == "arm" for b in physics.bindings[p.name].bodies
@@ -1483,6 +1544,7 @@ class RtxRenderer:
                 for cam in orthographic_cameras(stage, motion)
             )
 
+    def _prepare_transform_buffers(self, stage, device, transmissive, samples_per_pixel, rtpt_bounces):
         self.delta_inputs = (
             wp.array(self.bodies, dtype=int, device=device),
             wp.array(self.inv_w0, dtype=wp.mat44d, device=device),
@@ -1531,6 +1593,16 @@ class RtxRenderer:
         self.child_matrices = np.asarray(child_matrices).reshape(-1, 4, 4)
         matrices[len(self.paths) :] = self.child_matrices
         self.transform_matrices = wp.array(matrices, dtype=wp.mat44d, device=device)
+        self.child_paths = child_paths
+        if rtpt_bounces is not None:
+            # Light passing through multiple bottles needs both a longer path and extra refractions.
+            total, extra = rtpt_bounces
+            for _, _, path in self.cameras:
+                product = stage.GetPrimAtPath(path)
+                product.CreateAttribute("omni:rtx:rtpt:maxBounces", Sdf.ValueTypeNames.UInt).Set(total)
+                product.CreateAttribute(
+                    "omni:rtx:rtpt:extraSpecularAndTransmissiveBounces", Sdf.ValueTypeNames.UInt
+                ).Set(extra)
         if samples_per_pixel is not None:
             if not isinstance(samples_per_pixel, int) or samples_per_pixel <= 0:
                 raise ValueError("samples_per_pixel must be a positive integer")
@@ -1552,8 +1624,22 @@ class RtxRenderer:
                     product.CreateAttribute(
                         "omni:rtx:pt:limits:extraSpecularAndTransmissiveBounces", Sdf.ValueTypeNames.UInt
                     ).Set(24)
+        return transform_paths
+
+    def _start_runtime(
+        self,
+        task,
+        physics,
+        stage,
+        surfaces,
+        transform_paths,
+        device,
+        samples_per_pixel,
+        lamps,
+        cloth_targets,
+    ):
         self._usd_stage = stage
-        child_rows = {path: i for i, path in enumerate(child_paths)}
+        child_rows = {path: i for i, path in enumerate(self.child_paths)}
         self.numeric_xforms = {}
         for key in self.numeric_values:
             name, relative, attribute = key
@@ -1574,7 +1660,7 @@ class RtxRenderer:
         os.environ.setdefault(STREAMING_TIMEOUT, "120")
         os.environ.setdefault("__GL_SHADER_DISK_CACHE_SKIP_CLEANUP", "1")
         machine_cache = Path(
-            os.environ.get("OVRTX_CONFIG_CACHE_ROOT_PATH", f"/log/ovrtx/{ovrtx.__version__}")
+            os.environ.get("OVRTX_CONFIG_CACHE_ROOT_PATH", f"/log/ovrtx/{self._ovrtx.__version__}")
         )
         os.environ.setdefault("OPTIX_CACHE_PATH", str(machine_cache / "optix"))
         with DATASTORE_LOCK:
@@ -1582,8 +1668,9 @@ class RtxRenderer:
         try:
             # OVRTX's read_gpu_transforms path skips per-frame PointInstancer position updates.
             has_point_instancers = any(get(surfaces, name) is None for name, _ in physics.particle_groups)
-            config = ovrtx.RendererConfig(
+            config = self._ovrtx.RendererConfig(
                 log_level="error",
+                enable_crash_reporter=False,  # Breakpad writes carb.tasking dumps in the working directory.
                 active_cuda_gpus=str(device.ordinal),
                 cache_root_path=str(machine_cache),
                 datastore_cache=datastore,
@@ -1592,14 +1679,14 @@ class RtxRenderer:
                 enable_spg=False,
                 read_gpu_transforms=not has_point_instancers,
             )
-            self.rtx = ovrtx.Renderer(config=config)
-            self.stage = ovstage.Stage(f"{prim_name(task.id)}_{uuid4().hex}")
-            ovstage.population.open_usd_from_string(
+            self.rtx = self._ovrtx.Renderer(config=config)
+            self.stage = self._ovstage.Stage(f"{prim_name(task.id)}_{uuid4().hex}")
+            self._ovstage.population.open_usd_from_string(
                 self.stage, stage.GetRootLayer().ExportToString(), self.ordinal
             )
             self.stage.advance_write_floor(self.ordinal).wait()
             self.rtx.attach_ovstage(self.stage)
-            self.path_dictionary = ovstage.PathDictionary(self.stage)
+            self.path_dictionary = self._ovstage.PathDictionary(self.stage)
             self.transform_query = self.query(transform_paths) if transform_paths else None
             self.lamps = tuple(lamp for lamp, _ in lamps)
             self.lamp_query = self.query([path for _, path in lamps]) if lamps else None

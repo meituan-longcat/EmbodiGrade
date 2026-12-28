@@ -444,6 +444,10 @@ class ModelProxy:
         if self.pending:
             await asyncio.wait(tuple(self.pending))
 
+    @property
+    def admission_closed(self):
+        return self.draining or self.exhausted.is_set()
+
     async def __call__(self, scope, receive, send):
         request = Request(scope, receive)
         route = ROUTES[self.provider.protocol]
@@ -551,8 +555,10 @@ class ModelProxy:
         while True:
             if self.failure.done():
                 raise self.failure.result()
-            await self.activity()
-            if self.draining:
+            if not self.admission_closed:
+                await self.activity()
+            # Another reply can spend the remaining budget while activity is in flight.
+            if self.admission_closed:
                 return PlainTextResponse("Episode finished", status_code=503)
             response, error = await self.request(
                 request, body, payload, mismatch_retry=mismatch_retries, image_context=image_context
@@ -925,15 +931,15 @@ class McpEventStream(StreamingResponse):
             await super().__call__(scope, receive, send)
 
 
-def mcp_route(url, journal, on_failure, *, project_result=None, stream_tool_results=False):
+def mcp_route(proxy, journal, *, project_result=None, stream_tool_results=False):
     """Mount the worker's MCP endpoint on the Agent's loopback server."""
 
     async def relay(request):
         try:
             with error_boundary("mcp_error"):
-                return await proxy_mcp(request, url, journal, project_result=project_result)
+                return await proxy_mcp(request, proxy, journal, project_result=project_result)
         except TrialError as error:
-            on_failure(error)
+            proxy.fail(error)
             return PlainTextResponse(error.error_type, status_code=502)
 
     async def tool_events(request, message):
@@ -967,7 +973,7 @@ def mcp_route(url, journal, on_failure, *, project_result=None, stream_tool_resu
     return Route("/mcp", forward, methods=["GET", "POST", "DELETE"])
 
 
-async def proxy_mcp(request, url, journal, *, project_result=None):
+async def proxy_mcp(request, proxy, journal, *, project_result=None):
     """Forward the CLI's MCP HTTP exchange and journal tool calls and replies."""
     import aiohttp  # noqa: PLC0415 (b) Only agent HTTP needs the optional aiohttp extra.
 
@@ -975,6 +981,8 @@ async def proxy_mcp(request, url, journal, *, project_result=None):
     message = json.loads(body) if body else {}
     call = message.get("params") if message.get("method") == "tools/call" else None
     if call is not None:
+        if proxy.admission_closed:
+            return PlainTextResponse("Episode finished", status_code=503)
         journal(
             {
                 "event": "tool_call",
@@ -992,7 +1000,7 @@ async def proxy_mcp(request, url, journal, *, project_result=None):
         upstream = await resources.enter_async_context(
             aiohttp.request(
                 request.method,
-                url,
+                proxy.episode["mcp_url"],
                 data=body,
                 headers=headers,
                 allow_redirects=False,
@@ -1040,9 +1048,9 @@ async def proxy_mcp(request, url, journal, *, project_result=None):
 
 
 @asynccontextmanager
-async def mcp_client(url, *, timeout=5.0):
+async def mcp_client(url, *, timeout=5.0, headers=None):
     async with (
-        httpx.AsyncClient(trust_env=False, timeout=timeout) as transport,
+        httpx.AsyncClient(trust_env=False, timeout=timeout, headers=headers) as transport,
         streamable_http_client(url, http_client=transport) as (read, write, _),
         ClientSession(read, write) as client,
     ):

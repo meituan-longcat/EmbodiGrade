@@ -16,10 +16,11 @@ from heapq import merge
 from itertools import groupby
 from math import ceil
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, mkdtemp
 
 import numpy as np
 
+from bench.core.paths import SUITES, canonical_task_selector
 from bench.core.task import TaskPackage
 from bench.core.verify import GraphScore, task_graph
 from sim import Env
@@ -33,12 +34,15 @@ from tools.eval.record.recording_data import PARTICLE_STREAM, read_events, read_
 from tools.eval.rubrics import (
     RUBRIC_INPUT_SCHEMA,
     RUBRIC_STREAM,
+    RUBRICS_ARCHIVE,
     MissingRubricInput,
     RubricScene,
     RubricSource,
+    archived_rubrics,
     particle_field,
+    rubric_version_id,
 )
-from tools.eval.run.runtime import json_value, write_json
+from tools.eval.run.runtime import durable_write, json_value, write_json
 from tools.eval.run.seed import (
     CUBLAS_WORKSPACE_CONFIG,
     configure_simulation_seed,
@@ -159,7 +163,7 @@ def play_third_person(folder, target, device, frame=None):
         target.hardlink_to(output)
 
 
-def load_attempt(path, header=None):
+def load_attempt(path, header=None, *, rubric_source=None):
     if header is None:
         header = json.loads((path / "attempt.json").read_text())
     trial = header["trial"]
@@ -173,11 +177,13 @@ def load_attempt(path, header=None):
     original = header["config_path"]
     if package := header.get("config_package"):
         original = str((path / package).resolve(strict=True))
+    if rubric_source is None and "authored_blob" in header["rubrics_version"]:
+        rubric_source = archived_rubrics(path, header["rubrics_version"]["authored_blob"])
     tasks = EvaluationTasks(
         original,
         trial["split"],
         snapshot=path / header.get("config_snapshot", "config.yaml"),
-        authored="authored_blob" in header["rubrics_version"],
+        rubric_source=rubric_source,
     )
     task, _ = tasks.resolve(trial)
     return header, configured_task(task, trial, evaluation["render_profile"]), tasks
@@ -411,24 +417,52 @@ def resolve_particle_references(frame, samples, particles):
         values[key] = array
 
 
-def score_attempt(path, header, version, device, *, verify=False, verdicts=None):
+def scoring_source(path, header, shared, *, verify):
+    """Keep the recorded scene but select the exact task script for this scoring pass."""
+    recorded = header.get("rubrics_version") or {}
+    if verify:
+        if blob := recorded.get("authored_blob"):
+            return shared.with_authored(archived_rubrics(path, blob), recorded.get("authored_path"))
+        return shared
+    config = Path(canonical_task_selector(header["config_path"]))
+    # A run copied from another checkout must use this checkout's suite.
+    if config.parts[-5:-3] == ("bench", "suites"):
+        config = SUITES.joinpath(*config.parts[-3:])
+    package = TaskPackage.read(config.resolve())
+    if package.config["task"]["id"] != header["trial"]["task_item_id"]:
+        raise ValueError(f"Current task identity differs from the recording at {config}")
+    if not (script := package.rubrics_path):
+        if recorded.get("authored_blob"):
+            raise MissingRubricInput(f"No current task rubric at {config}")
+        return shared
+    return shared.with_authored(script.read_bytes(), os.path.relpath(script, REPO))
+
+
+def score_attempt(path, header, source, device, *, verify=False, verdicts=None):
     if not header["reward_valid"] or not header["complete"]:
         raise ValueError(f"Attempt has no valid score ({header['error_type']})")
     original_version = header.get("rubrics_version")
     if original_version is None:
         raise MissingRubricInput("Missing rubrics_version in attempt.json and raw Rubric input metadata")
     original = header["final_term_result"]
-    same = original_version["tree"] == version["tree"]
+    # The simulator can reproduce only the automatic judgment preceding a video review.
+    if verify and original_version.get("review_version"):
+        if "automatic_term_result" not in header:
+            raise MissingRubricInput("Video review has no automatic verdict for this scoring version")
+        original = header["automatic_term_result"]
+    same = source.matches(original_version)
+    version = source.version()
     if verify and not same:
         raise ValueError(
-            f"Verification requires the original scoring tree {original_version['tree']}; "
-            f"loaded {version['tree']}"
+            f"Verification requires {rubric_version_id(original_version)}, loaded {version['id']}"
         )
-    schema = header.get("rubric_inputs", {}).get("schema")
+    schema = (header.get("rubric_inputs") or {}).get("schema")
     if same and not verify and verdicts is None and schema == RUBRIC_INPUT_SCHEMA:
         return "unchanged", original["score"], original["score"]
-    _, task, tasks = load_attempt(path, header)
+    _, task, tasks = load_attempt(path, header, rubric_source=source.authored)
     conditions = tasks.scoring(task)
+    if tasks.authored_for(header["trial"]) != source.authored:
+        raise MissingRubricInput("Loaded task rubric differs from requested scoring source")
     graph = task_graph(task, conditions)
     archived_graph = json.loads((path / "task_graph.json").read_text())
     if archived_graph.pop("rubrics_version", None) != original_version:
@@ -454,8 +488,24 @@ def score_attempt(path, header, version, device, *, verify=False, verdicts=None)
             if verify and recorded is not None:
                 compare_results(recorded, result, frame)
             if verdicts is not None:
-                verdicts.write(json.dumps(dict(frame=frame, recorded=recorded, replayed=result)) + "\n")
+                verdicts.write(
+                    json.dumps(
+                        dict(
+                            frame=frame,
+                            recorded=recorded,
+                            replayed=result,
+                            original_rubrics_version=original_version,
+                            rubrics_version=version,
+                        )
+                    )
+                    + "\n"
+                )
     if not verify and verdicts is None:
+        destination = path / "regrades" / f"{source.authored_blob or 'shared'}-{source.tree}"
+        destination.mkdir(parents=True, exist_ok=True)
+        snapshot = destination / RUBRICS_ARCHIVE
+        durable_write(snapshot, source.archive_bytes())
+        version = source.version(snapshot.relative_to(path).as_posix())
         graph["rubrics_version"] = version
         old = {node["name"]: node for node in original["checks"]}
         new = {node["name"]: node for node in result["checks"]}
@@ -471,18 +521,25 @@ def score_attempt(path, header, version, device, *, verify=False, verdicts=None)
             for name in dict.fromkeys((*old, *new))
             if score_json(old.get(name)) != score_json(new.get(name))
         ]
-        write_json(
-            path / "regrade.json",
-            dict(
-                rubrics_version=version,
-                original_rubrics_version=original_version,
-                task_graph=graph,
-                result=result,
-                original_score=original["score"],
-                score_delta=result["score"] - original["score"],
-                node_changes=changes,
-            ),
+        record = dict(
+            rubrics_version=version,
+            original_rubrics_version=original_version,
+            task_graph=graph,
+            result=result,
+            original_score=original["score"],
+            score_delta=result["score"] - original["score"],
+            node_changes=changes,
         )
+        latest = path / "regrade.json"
+        if latest.is_file():
+            previous = latest.read_bytes()
+            prior_snapshot = (json.loads(previous).get("rubrics_version") or {}).get("snapshot")
+            if not prior_snapshot or not prior_snapshot.startswith("regrades/"):
+                # Older runs kept their only regrade result in this file.
+                legacy = Path(mkdtemp(prefix="legacy-", dir=destination.parent))
+                durable_write(legacy / "regrade.json", previous)
+        write_json(destination / "regrade.json", record)
+        write_json(latest, record)
     return "verified" if verify else "regraded", original["score"], result["score"]
 
 
@@ -513,7 +570,7 @@ def attempts(run):
 
 
 def batch_score(roots, device, *, verify):
-    version = RubricSource.read(REPO).version()
+    shared = RubricSource.read(REPO)
     failures = 0
     print(f"{'Task':<32} {'Original':>8} {'Current':>8} {'Change':>8}  Status / Attempt", flush=True)
     for root in roots:
@@ -536,7 +593,13 @@ def batch_score(roots, device, *, verify):
                     )
                     continue
                 seed = str(header["seed"])
-                needs_scene = verify or header.get("rubrics_version", {}).get("tree") != version["tree"]
+                source = scoring_source(path, header, shared, verify=verify)
+                recorded = header.get("rubrics_version") or {}
+                needs_scene = (
+                    verify
+                    or not source.matches(recorded)
+                    or (header.get("rubric_inputs") or {}).get("schema") != RUBRIC_INPUT_SCHEMA
+                )
                 if needs_scene and (
                     os.environ.get("PYTHONHASHSEED") != seed
                     or os.environ.get("CUBLAS_WORKSPACE_CONFIG") != CUBLAS_WORKSPACE_CONFIG
@@ -565,8 +628,12 @@ def batch_score(roots, device, *, verify):
                     print(lines[-1] if len(lines) > 1 else child.stderr, flush=True)
                     failures += bool(child.returncode)
                     continue
-                status, old, new = score_attempt(path, header, version, device, verify=verify)
-                print(f"{case:<32} {old:8.4f} {new:8.4f} {new - old:+8.4f}  {status}  {path}", flush=True)
+                status, old, new = score_attempt(path, header, source, device, verify=verify)
+                print(
+                    f"{case:<32} {old:8.4f} {new:8.4f} {new - old:+8.4f}  {status}  "
+                    f"{rubric_version_id(recorded)} -> {source.version()['id']}  {path}",
+                    flush=True,
+                )
             except (OSError, ValueError, KeyError, TypeError) as error:
                 print(f"{'-':<32} {'-':>8} {'-':>8} {'-':>8}  {error}  {path}", flush=True)
                 failures += 1
@@ -592,7 +659,7 @@ def main():
     scoring = parser.add_mutually_exclusive_group()
     scoring.add_argument("--rejudge", type=Path, help="write exact frame-by-frame scoring results as JSONL")
     scoring.add_argument(
-        "--regrade", action="store_true", help="regrade attempts with a different scoring tree"
+        "--regrade", action="store_true", help="regrade with the current task script and shared scoring code"
     )
     scoring.add_argument(
         "--verify-regrade", action="store_true", help="verify exact replay under the original scoring tree"
@@ -629,9 +696,9 @@ def main():
     if args.dump:
         dump_state(args.attempt_dir, args.dump, args.frame)
     if args.rejudge:
-        version = RubricSource.read(REPO).version()
+        source = scoring_source(args.attempt_dir, metadata, RubricSource.read(REPO), verify=False)
         with args.rejudge.open("x") as verdicts:
-            score_attempt(args.attempt_dir, metadata, version, args.device, verdicts=verdicts)
+            score_attempt(args.attempt_dir, metadata, source, args.device, verdicts=verdicts)
     if args.video:
         play(args, *load_attempt(args.attempt_dir, metadata)[:2], three_views=args.three_views)
     elif not args.dump and not args.rejudge:

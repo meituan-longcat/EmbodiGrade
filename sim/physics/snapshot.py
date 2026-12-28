@@ -5,6 +5,7 @@ from collections import deque
 from copy import copy, deepcopy
 from dataclasses import dataclass, is_dataclass
 from dataclasses import fields as dataclass_fields
+from decimal import Decimal
 from enum import Enum
 from inspect import getattr_static
 from operator import attrgetter
@@ -386,6 +387,8 @@ def encode_checkpoint_value(value):
         return value
     if isinstance(value, complex):
         return {_CKPT_TAG: "complex", "real": value.real, "imag": value.imag}
+    if isinstance(value, Decimal):
+        return {_CKPT_TAG: "decimal", "str": str(value)}
     if isinstance(value, PurePath):
         return {_CKPT_TAG: "path", "str": str(value)}
     if isinstance(value, np.generic):
@@ -477,6 +480,8 @@ def decode_checkpoint_value(value):
             return {k: decode_checkpoint_value(v) for k, v in value.items()}
         if tag == "complex":
             return complex(value["real"], value["imag"])
+        if tag == "decimal":
+            return Decimal(value["str"])
         if tag == "path":
             return Path(value["str"])
         if tag == "enum":

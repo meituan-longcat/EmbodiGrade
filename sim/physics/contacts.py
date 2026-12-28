@@ -171,6 +171,13 @@ def shape_contact_records(env):
     return _contact_records(env.physics.rigid_shape_contact_rows())
 
 
+def robot_collision_shapes(env):
+    """Return collision shape IDs for all robot links, including the chassis."""
+    physics = env.physics
+    collidable = (physics.model.shape_flags.numpy() & int(newton.ShapeFlags.COLLIDE_SHAPES)) != 0
+    return np.flatnonzero(collidable & np.isin(physics.shape_frames, physics.robot_bodies))
+
+
 def finger_collision_shapes(env, arm):
     """Return the enabled collision shape IDs for each declared finger in gripper order."""
     model = env.physics.model
@@ -304,7 +311,17 @@ def supported_by_upward_load(env, subject, support, minimum_force, through=()):
 
 def has_substep_upward_load(env, subject, support, minimum_n):
     """Check upward support force above the specified newton threshold at this substep."""
-    forces = substep_upward_normal_forces(env, (entity_bodies(env, subject),), (entity_bodies(env, support),))
+    bodies = entity_bodies(env, subject)
+    supports = entity_bodies(env, support)
+    if isinstance(support, str) and not supports:
+        # World-attached shapes have no separate body ID. Preserve the support's identity.
+        shapes = next((ids for name, _, _, ids in env.physics.objects if name == support), ())
+        if not shapes or not bodies:
+            raise ValueError(f"Contact force for {subject} and {support} requires physical shapes")
+        subject_shapes = np.flatnonzero(np.isin(env.physics.shape_frames, bodies))
+        forces = substep_shape_upward_normal_forces(env, (subject_shapes,), (shapes,))
+    else:
+        forces = substep_upward_normal_forces(env, (bodies,), (supports,))
     return forces[0, 0] > minimum_n
 
 
@@ -341,6 +358,15 @@ def object_contact_force(env, subject, target):
 def total_normal_contact_force(env, subject):
     """Net normal contact force including unfiltered counterparts."""
     return env.total_normal_contact_force(entity_bodies(env, subject))
+
+
+def gripper_clamped(env, arm, subject, finger_forces, threshold_n):
+    """Check whether two fingers or one finger and the tool body exceed the force threshold in N."""
+    loaded = sum(force > threshold_n for force in finger_forces)
+    if loaded != 1:
+        return loaded >= 2
+    tool = env.link_body(arm, env.part(arm).eef)
+    return env.contact_force((tool,), entity_bodies(env, subject)) > threshold_n
 
 
 def joint_finger_forces(env, arm, child):

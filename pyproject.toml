@@ -63,7 +63,7 @@ include-package-data = false
 
 [tool.setuptools.package-data]
 sim = ["objects/object.schema.json", "robots/robot.schema.json"]
-bench = ["core/tags.yaml", "core/behavior.sha256"]
+bench = ["core/tags.yaml"]
 
 [tool.ruff]
 line-length = 110

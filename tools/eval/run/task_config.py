@@ -11,7 +11,6 @@ from hashlib import sha256
 from math import isfinite
 
 from bench.core.paths import SUITES, canonical_task_selector, config_file, task_configs
-from tools.eval.rubrics import archived_rubrics
 
 RECORDING_DEFAULTS = dict(
     record_calls=True,
@@ -22,13 +21,13 @@ RECORDING_DEFAULTS = dict(
     record_contacts=True,
     record_video=True,
     record_agent_images=True,
-    video_fps=1,
+    video_fps=30,
     particle_state_stride=1,
 )
 
 
 class EvaluationTasks:
-    def __init__(self, name, split, *, snapshot=None, authored=False):
+    def __init__(self, name, split, *, snapshot=None, rubric_source=None):
         self.path = config_file(SUITES, name, split=split).resolve()
         if not self.path.exists():
             raise FileNotFoundError(
@@ -61,8 +60,8 @@ class EvaluationTasks:
         for index, (package, task) in enumerate(zip(self.packages, self.package_tasks, strict=True)):
             rubric = package.rubrics_path
             source = (
-                archived_rubrics(snapshot.parent)
-                if snapshot and authored
+                rubric_source
+                if snapshot and rubric_source is not None
                 else rubric.read_bytes()
                 if rubric
                 else None

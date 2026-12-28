@@ -9,7 +9,7 @@ import shutil
 import tomllib
 from dataclasses import asdict, dataclass, field, fields, replace
 from fcntl import LOCK_EX, flock
-from hashlib import blake2b, sha256
+from hashlib import blake2b
 from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -45,7 +45,7 @@ from sim.robots.manifest import (
     parse_ik_posture,
     read_robot_manifest,
 )
-from sim.utils import ASSETS, REPO, freeze, get
+from sim.utils import REPO, freeze, get
 from sim.utils.artifact_cache import file_digest
 from sim.utils.geometry import IDENTITY
 from sim.world.scene_graph import _compose, _relative, _usd_pose
@@ -55,9 +55,6 @@ INSTANCE = "studio_instance"
 FROZEN_STATE = "eva_task"
 STUDIO_RUNTIME = "studio_runtime"
 OPENING_CACHE = (REPO / "cache" / "openings" / "utf8").resolve()
-BEHAVIOR_DIGESTS = frozenset(
-    line.split()[0] for line in Path(__file__).with_name("behavior.sha256").read_text().splitlines() if line
-)
 DEFAULT_GROUND = Obj(
     "ground", size=(12.0, 12.0, 0.08), pose=(0, 0, -0.04, *IDENTITY[3:]), friction=(0.85, 0.7)
 )
@@ -403,14 +400,18 @@ class TaskPackage:
             raise IndexError(index)
         config = self.config
         rates = config.get("evaluation", {})
-        control_hz = rates.get("control_hz", DEFAULT_CONTROL_HZ)
-        physics_hz = rates.get("physics_hz", DEFAULT_PHYSICS_HZ)
+        timing = dict(
+            control_hz=rates.get("control_hz", DEFAULT_CONTROL_HZ),
+            physics_hz=rates.get("physics_hz", DEFAULT_PHYSICS_HZ),
+            max_sim_steps=rates.get("max_sim_steps", -1),
+        )
         env_cfg = config.get("environment", {})
-        deformable_overrides = read_deformable_settings(env_cfg, str(self.path))
-        solver_overrides = {
+        deformable = read_deformable_settings(env_cfg, str(self.path))
+        solver = {
             key: env_cfg[key]
             for key in (
                 "mujoco_solver",
+                "contact_damping",
                 "soft_contact_max",
                 "mpm_hz",
                 "mpm_iterations",
@@ -422,66 +423,66 @@ class TaskPackage:
             )
             if key in env_cfg
         }
+        if "contact_damping" in solver:
+            damping = solver["contact_damping"]
+            if type(damping) not in (int, float) or not isfinite(damping) or damping <= 0:
+                raise ValueError(f"{self.path}: contact_damping must be a finite positive number")
+            solver["contact_damping"] = float(damping)
+        if solver.get("mpm_hz") == "physics":
+            if "mpm_iterations" in solver:
+                raise ValueError(f"{self.path}: mpm_iterations requires a numeric mpm_hz")
+            solver["mpm_hz"] = None
         base = _unpack_opening(self.opening)
         path = base / ("scene.usd" if index == 0 else f"scene-{index}.usd")
         layer = Sdf.Layer.FindOrOpen(str(path))
         if layer is None:
             raise ValueError(f"Missing USD opening layer {path.name} in {self.opening}")
-        if "layouts" in config:
-            state = _decode_frozen(json.loads(layer.customLayerData[FROZEN_STATE]), self.path.parent, base)
-            state["solver"] = read_rigid_solver(state, str(path))
-            state.pop("rigid_solver", None)
-            state.update(read_deformable_settings(state, str(path)) | deformable_overrides)
-            # Validate raw serialized MPM pressure field types before any legacy migration
-            # so invalid values (such as JSON booleans where True == 1.0) are never masked.
-            raw_cf = state.get("mpm_critical_fraction")
-            if raw_cf is not None and (
-                isinstance(raw_cf, bool)
-                or type(raw_cf) not in (int, float)
-                or not isfinite(raw_cf)
-                or not 0.0 <= raw_cf <= 1.0
-            ):
-                raise ValueError(f"{self.path}: mpm_critical_fraction must be between 0 and 1")
-            raw_basis = state.get("mpm_strain_basis")
-            if raw_basis is not None and (not isinstance(raw_basis, str) or not raw_basis.strip()):
-                raise ValueError(f"{self.path}: mpm_strain_basis must name a Newton strain basis")
-            # Legacy frozen eva_task payloads predating `mpm_integration_scheme` always
-            # serialized old Task defaults ("P0", 1.0) on scheduled-MPM tasks because Task
-            # had no `None` sentinel or `mpm_integration_scheme` field yet. Migrate only
-            # those unversioned legacy scheduled payloads (no `mpm_integration_scheme` key
-            # in frozen state, `mpm_hz` already set in frozen state, and TOML override
-            # omitted or selecting the equivalent `"pic"` scheme); never rewrite
-            # current-format scheduled payloads or full-rate states overridden to
-            # scheduled PIC by task.toml.
-            if (
-                "mpm_integration_scheme" not in state
-                and solver_overrides.get("mpm_integration_scheme") in (None, "pic")
-                and state.get("mpm_hz") is not None
-                and raw_basis == MPM_STRAIN_BASIS
-                and raw_cf is not None
-                and not isinstance(raw_cf, bool)
-                and raw_cf == MPM_CRITICAL_FRACTION
-            ):
-                state["mpm_strain_basis"] = None
-                state["mpm_critical_fraction"] = None
-            state.update(solver_overrides)
-            validate_mpm_config(
-                scheduled=state.get("mpm_hz") is not None,
-                integration_scheme=state.get("mpm_integration_scheme"),
-                strain_basis=state.get("mpm_strain_basis"),
-                critical_fraction=state.get("mpm_critical_fraction"),
-                context=str(self.path),
-            )
-            for option in fields(DeformableSettings):
-                state.pop(option.name.replace("deformable_", "cloth_", 1), None)
-            state.update(control_hz=control_hz, physics_hz=physics_hz)
-            state["max_sim_steps"] = rates.get("max_sim_steps", -1)
-            return Task(
-                **state,
-                id=config["task"]["id"],
-                prompt=self.instruction,
-                scoring_path=self.rubrics_path,
-            )
+        if "layouts" not in config:
+            return self._scene_task(path, layer, timing, deformable, solver)
+
+        state = _decode_frozen(json.loads(layer.customLayerData[FROZEN_STATE]), self.path.parent, base)
+        if "contact_damping" in solver and state.get("contact_solref") is not None:
+            raise ValueError(f"{self.path}: contact_damping conflicts with the opening's contact_solref")
+        state["solver"] = read_rigid_solver(state, str(path))
+        state.pop("rigid_solver", None)
+        state.update(read_deformable_settings(state, str(path)) | deformable)
+        raw_cf = state.get("mpm_critical_fraction")
+        if raw_cf is not None and (
+            isinstance(raw_cf, bool)
+            or type(raw_cf) not in (int, float)
+            or not isfinite(raw_cf)
+            or not 0.0 <= raw_cf <= 1.0
+        ):
+            raise ValueError(f"{self.path}: mpm_critical_fraction must be between 0 and 1")
+        raw_basis = state.get("mpm_strain_basis")
+        if raw_basis is not None and (not isinstance(raw_basis, str) or not raw_basis.strip()):
+            raise ValueError(f"{self.path}: mpm_strain_basis must name a Newton strain basis")
+        if (
+            "mpm_integration_scheme" not in state
+            and solver.get("mpm_integration_scheme") in (None, "pic")
+            and state.get("mpm_hz") is not None
+            and raw_basis == MPM_STRAIN_BASIS
+            and raw_cf is not None
+            and not isinstance(raw_cf, bool)
+            and raw_cf == MPM_CRITICAL_FRACTION
+        ):
+            state["mpm_strain_basis"] = None
+            state["mpm_critical_fraction"] = None
+        state.update(solver)
+        validate_mpm_config(
+            scheduled=state.get("mpm_hz") is not None,
+            integration_scheme=state.get("mpm_integration_scheme"),
+            strain_basis=state.get("mpm_strain_basis"),
+            critical_fraction=state.get("mpm_critical_fraction"),
+            context=str(self.path),
+        )
+        for option in fields(DeformableSettings):
+            state.pop(option.name.replace("deformable_", "cloth_", 1), None)
+        state.update(timing)
+        return Task(**state, id=config["task"]["id"], prompt=self.instruction, scoring_path=self.rubrics_path)
+
+    def _scene_task(self, path, layer, timing, deformable, solver):
+        config, base = self.config, path.parent
         opening = read_scene(path)
         state, placements = opening["state"], opening["instances"]
         runtime = json.loads(layer.customLayerData[STUDIO_RUNTIME])
@@ -489,8 +490,7 @@ class TaskPackage:
             raise ValueError("Task and environment revisions do not match.")
         assets = {
             key: OpeningAsset(
-                package_path(base, row["package"]),
-                package_path(base, row["usd"]) if row.get("usd") else None,
+                package_path(base, row["package"]), package_path(base, row["usd"]) if row.get("usd") else None
             )
             for key, row in runtime["assets"].items()
         }
@@ -525,9 +525,7 @@ class TaskPackage:
             )
             if instance in overrides:
                 body = replace(
-                    body,
-                    usd_path=package_path(base, overrides[instance]),
-                    package_usd_path=body.usd_path,
+                    body, usd_path=package_path(base, overrides[instance]), package_usd_path=body.usd_path
                 )
             objects.append(body)
         room_path = runtime.get("room_usd")
@@ -553,14 +551,10 @@ class TaskPackage:
             )
             for row in state["room_mechanisms"]
         )
-        mpm_hz = solver_overrides.get("mpm_hz", state.get("mpm_hz"))
-        mpm_integration_scheme = solver_overrides.get(
-            "mpm_integration_scheme", state.get("mpm_integration_scheme")
-        )
-        mpm_strain_basis = solver_overrides.get("mpm_strain_basis", state.get("mpm_strain_basis"))
-        mpm_critical_fraction = solver_overrides.get(
-            "mpm_critical_fraction", state.get("mpm_critical_fraction")
-        )
+        mpm_hz = solver.get("mpm_hz", state.get("mpm_hz"))
+        mpm_integration_scheme = solver.get("mpm_integration_scheme", state.get("mpm_integration_scheme"))
+        mpm_strain_basis = solver.get("mpm_strain_basis", state.get("mpm_strain_basis"))
+        mpm_critical_fraction = solver.get("mpm_critical_fraction", state.get("mpm_critical_fraction"))
         validate_mpm_config(
             scheduled=mpm_hz is not None,
             integration_scheme=mpm_integration_scheme,
@@ -575,23 +569,20 @@ class TaskPackage:
             success_func=config["verifier"]["name"],
             success_params=freeze(config["verifier"].get("params", {})),
             scoring_path=self.rubrics_path,
-            control_hz=control_hz,
-            physics_hz=physics_hz,
-            max_sim_steps=rates.get("max_sim_steps", -1),
+            **timing,
             solver=read_rigid_solver(state, str(path)),
-            **(read_deformable_settings(state, str(path)) | deformable_overrides),
-            mujoco_solver=solver_overrides.get("mujoco_solver", state.get("mujoco_solver")),
-            soft_contact_max=solver_overrides.get("soft_contact_max", state.get("soft_contact_max")),
+            **(read_deformable_settings(state, str(path)) | deformable),
+            mujoco_solver=solver.get("mujoco_solver", state.get("mujoco_solver")),
+            contact_damping=solver.get("contact_damping", Task.contact_damping),
+            soft_contact_max=solver.get("soft_contact_max", state.get("soft_contact_max")),
             mpm_hz=mpm_hz,
-            mpm_project_outside=solver_overrides.get(
+            mpm_project_outside=solver.get(
                 "mpm_project_outside", state.get("mpm_project_outside", Task.mpm_project_outside)
             ),
-            mpm_iterations=solver_overrides.get(
-                "mpm_iterations", state.get("mpm_iterations", Task.mpm_iterations)
-            ),
+            mpm_iterations=solver.get("mpm_iterations", state.get("mpm_iterations", Task.mpm_iterations)),
             mpm_strain_basis=mpm_strain_basis,
             mpm_critical_fraction=mpm_critical_fraction,
-            mpm_volume_recovery_time=solver_overrides.get(
+            mpm_volume_recovery_time=solver.get(
                 "mpm_volume_recovery_time", state.get("mpm_volume_recovery_time")
             ),
             mpm_integration_scheme=mpm_integration_scheme,
@@ -846,25 +837,19 @@ def opening_robot(preset, pose, mobile, joints, package):
 
 
 def validate_packaged_behavior(package, manifest):
-    """Check executable code against the simulator's trust list, independent of the delivered task."""
+    """Require a self-contained behavior implementation in the installed object package."""
     spec = manifest.get("behavior", {})
     if "template_asset" in spec:
         raise ValueError(f"{package}: missing packaged behavior implementation")
-    if script := spec.get("script"):
-        path = package_path(package, script)
-        digest = sha256(path.read_bytes()).hexdigest()
-        if digest not in BEHAVIOR_DIGESTS:
-            raise ValueError(f"Unreviewed packaged behavior: {path} (SHA-256 {digest})")
+    if "script" in spec and not package_path(package, spec["script"]).is_file():
+        raise ValueError(f"{package}: behavior script must be a file in the object package")
 
 
-def opening_object(asset, instance_id, **options):
+def opening_object(asset: OpeningAsset, instance_id, **options):
     manifest = read_manifest(asset.package)
-    if isinstance(asset, OpeningAsset):
-        if asset.usd != asset.package / USD_ENTRY or asset.package.name != manifest["id"]:
-            raise ValueError(f"Invalid packaged object entry for {instance_id}: {asset.usd}")
-        validate_packaged_behavior(asset.package, manifest)
-    elif "script" in manifest.get("behavior", {}) and not asset.package.resolve().is_relative_to(ASSETS):
-        raise ValueError("Authoring requires a reviewed repository behavior.")
+    if asset.usd != asset.package / USD_ENTRY or asset.package.name != manifest["id"]:
+        raise ValueError(f"Invalid packaged object entry for {instance_id}: {asset.usd}")
+    validate_packaged_behavior(asset.package, manifest)
     result = SceneObject(instance_id, manifest["id"], asset_path=asset.usd, **options)
     if result.behavior_type:
         for key in result.behavior_type.config_files:

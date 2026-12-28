@@ -4,13 +4,13 @@ import asyncio
 import base64
 import json
 import os
+import secrets
 import socket
 import time
 import traceback
 from contextlib import ExitStack, closing, redirect_stderr, redirect_stdout
 from copy import copy
 from dataclasses import replace
-from hashlib import sha256
 from io import BytesIO
 from math import ceil
 
@@ -29,7 +29,7 @@ from bench.core.verify import GraphScore, record_score_inputs, task_graph
 from sim import CommandType, Env
 from sim.render.rtx import EVALUATION_RESOLUTION
 from sim.utils import SETTLE_SECONDS, get
-from sim.utils.tools import InvalidToolCall, RobotTools, ToolCameras, failure_schema
+from sim.utils.tools import PLANAR_BASE_ACTION, InvalidToolCall, RobotTools, ToolCameras, failure_schema
 from sim.utils.tools import obj as object_schema
 from tools.agent.core.error import TrialError, error_boundary
 from tools.agent.core.trajectory import tool_observation
@@ -76,10 +76,14 @@ class MinimalRobotTools(RobotTools):
         )
         move.inputSchema = object_schema({"actions": actions}, ("actions",))
         move.description = (
-            f"Execute one or more rows of exactly {len(self.hold)} finite joint targets each. "
+            f"Execute one or more rows of exactly {len(self.hold)} finite action values each. "
             "Use [0, 1] for any gripper columns. Return the observation. "
             "Each accepted call uses one move. Use solve_ik to obtain arm joint positions."
         )
+        if self.planar:
+            move.description += (
+                " Base columns are " + PLANAR_BASE_ACTION + " Tracking and braking may take extra frames."
+            )
         fk_positions = tools["forward_kinematics"].inputSchema["properties"]["joint_positions"]
         fk_positions["description"] = "Rows of arm joint positions in action order, as returned by solve_ik."
         return list(tools.values())
@@ -251,7 +255,10 @@ def worker(channel, args, policy, source):
                     policy,
                     channel.send,
                     tasks,
-                    source.with_authored(tasks.authored_for(trial)),
+                    source.with_authored(
+                        tasks.authored_for(trial),
+                        os.path.relpath(task.scoring_path, args.sim_root) if task.scoring_path else None,
+                    ),
                 )
                 channel.send(result)
             except Exception as exc:
@@ -259,6 +266,61 @@ def worker(channel, args, policy, source):
                 failure = worker_exception(exc)
                 channel.send((failure.error_type, str(failure)))
                 return
+
+
+def _resume_episode(environment, task, conditions, args, trial, source):
+    path = checkpoint = env = obs = None
+    if args.resume and args.harness != "replay":
+        candidate = find_resumable_attempt(args.output, trial["episode_index"])
+        if candidate is not None:
+            path, _pointer = candidate
+            try:
+                previous = json.loads((path / "attempt.json").read_bytes())
+                if not source.matches(previous.get("rubrics_version") or {}):
+                    raise CheckpointError("Scoring tree or task rubric changed since checkpoint")
+                checkpoint = load_checkpoint(path)
+                _validate_checkpoint(checkpoint, trial, source)
+            except CheckpointError as exc:
+                print(
+                    f"[eval] warning: invalid checkpoint for episode {trial['episode_index']} "
+                    f"({path}): {exc}; falling back to frame-0 restart",
+                    flush=True,
+                )
+                path = checkpoint = None
+    if checkpoint is None:
+        return path, checkpoint, env, obs
+    try:
+        env = environment(task)
+        env.reset_scene(task, render=False, scoring=GraphScore(task, conditions))
+        if checkpoint["meta"].get("state_layout") != state_layout(env.physics):
+            raise CheckpointError("Checkpoint state_layout mismatch")
+        env.restore_checkpoint(checkpoint["env"])
+        if env.physics.frame != checkpoint["meta"]["frame"]:
+            raise CheckpointError("Restored physics frame differs from checkpoint")
+        obs = env.observe(render=False)
+    except Exception as exc:
+        print(
+            f"[eval] warning: failed to restore checkpoint for episode {trial['episode_index']} "
+            f"({path}): {exc}; falling back to frame-0 restart",
+            flush=True,
+        )
+        path = checkpoint = env = obs = None
+    return path, checkpoint, env, obs
+
+
+def _prepare_attempt(
+    checkpoint, path, args, trial, task, config_path, config_source, reference_source, graph, source, tasks
+):
+    with error_boundary("recording_error"):
+        if checkpoint is not None:
+            return Attempt.resume(
+                path, args.output, trial, args, task, config_path, config_source, reference_source, checkpoint
+            )
+        attempt = Attempt(args.output, trial, args, task, config_path, config_source, reference_source)
+        attempt.header["rubrics_version"] = graph["rubrics_version"] = source.archive(attempt)
+        write_json(attempt.path / "task_graph.json", graph)
+        attempt.store_task_package(tasks.capture_package(trial, args.output))
+        return attempt
 
 
 def evaluate_episode(environment, task, delay, trial, args, policy, heartbeat, tasks, source):
@@ -283,65 +345,22 @@ def evaluate_episode(environment, task, delay, trial, args, policy, heartbeat, t
     recorder = EvaluationRecorder()
     with error_boundary("recording_error"):
         config_path, config_source = tasks.configuration(trial)
-    resume_attempt_path = None
-    resume_checkpoint = None
-    env = None
-    obs = None
-    if getattr(args, "resume", False) and args.harness != "replay":
-        candidate = find_resumable_attempt(args.output, trial["episode_index"])
-        if candidate is not None:
-            resume_attempt_path, _ = candidate
-            try:
-                resume_checkpoint = load_checkpoint(resume_attempt_path)
-                _validate_checkpoint(resume_checkpoint, trial, source)
-            except CheckpointError as exc:
-                print(
-                    f"[eval] warning: invalid checkpoint for episode {trial['episode_index']} "
-                    f"({resume_attempt_path}): {exc}; falling back to frame-0 restart",
-                    flush=True,
-                )
-                resume_attempt_path = None
-                resume_checkpoint = None
-
-    if resume_checkpoint is not None:
-        try:
-            env = environment(task)
-            env.reset_scene(task, render=False, scoring=GraphScore(task, conditions))
-            if not hasattr(env, "restore_checkpoint"):
-                raise CheckpointError("Env does not implement restore_checkpoint")
-            expected_layout = state_layout(env.physics)
-            if resume_checkpoint["meta"].get("state_layout") != expected_layout:
-                raise CheckpointError("Checkpoint state_layout mismatch")
-            env.restore_checkpoint(resume_checkpoint["env"])
-            if env.physics.frame != resume_checkpoint["meta"]["frame"]:
-                raise CheckpointError("Restored physics frame differs from checkpoint")
-            obs = env.observe(render=False)
-        except Exception as exc:
-            print(
-                f"[eval] warning: failed to restore checkpoint for episode {trial['episode_index']} "
-                f"({resume_attempt_path}): {exc}; falling back to frame-0 restart",
-                flush=True,
-            )
-            resume_attempt_path = None
-            resume_checkpoint = None
-            obs = None
-
-    with error_boundary("recording_error"):
-        if resume_checkpoint is not None:
-            attempt = Attempt.resume(
-                resume_attempt_path,
-                args.output,
-                trial,
-                args,
-                task,
-                config_path,
-                config_source,
-                reference_source,
-                resume_checkpoint,
-            )
-        else:
-            attempt = Attempt(args.output, trial, args, task, config_path, config_source, reference_source)
-            attempt.store_task_package(tasks.capture_package(trial, args.output))
+    resume_attempt_path, resume_checkpoint, env, obs = _resume_episode(
+        environment, task, conditions, args, trial, source
+    )
+    attempt = _prepare_attempt(
+        resume_checkpoint,
+        resume_attempt_path,
+        args,
+        trial,
+        task,
+        config_path,
+        config_source,
+        reference_source,
+        graph,
+        source,
+        tasks,
+    )
     scoring = RubricStream(attempt)
     log_mode = "a" if resume_checkpoint is not None else "w"
     with (
@@ -356,15 +375,13 @@ def evaluate_episode(environment, task, delay, trial, args, policy, heartbeat, t
             )
         else:
             print(f"[eval] {trial['trial_id']} {trial['task_item_id']} worker={os.getpid()}")
+        print(f"[eval] rubrics={source.version()['id']} path={source.authored_path}")
         heartbeat(attempt.path)
         state = None
         try:
+            attempt.header["evaluation"]["settle_s"] = SETTLE_SECONDS
             if resume_checkpoint is not None:
-                attempt.header["evaluation"].update(
-                    settle_s=SETTLE_SECONDS,
-                    integration_hz=1.0 / env.physics.physics_dt,
-                    physics_steps_per_control=env.physics.decimation,
-                )
+                _record_physics(attempt, env.physics)
                 state = RecordingState(env, has_graph, resumed=True)
                 record(
                     recorder.resume,
@@ -382,17 +399,10 @@ def evaluate_episode(environment, task, delay, trial, args, policy, heartbeat, t
                 )
             else:
                 env = environment(task)
-                attempt.header["evaluation"]["settle_s"] = SETTLE_SECONDS
-                version = record(source.archive, attempt)
-                attempt.header["rubrics_version"] = graph["rubrics_version"] = version
-                record(write_json, attempt.path / "task_graph.json", graph)
                 token = record_score_inputs.set(scoring)
                 try:
                     obs = env.reset_scene(task, render=False, scoring=GraphScore(task, conditions))
-                    attempt.header["evaluation"].update(
-                        integration_hz=1.0 / env.physics.physics_dt,
-                        physics_steps_per_control=env.physics.decimation,
-                    )
+                    _record_physics(attempt, env.physics)
                     state = RecordingState(env, has_graph)
                 finally:
                     record_score_inputs.reset(token)
@@ -429,9 +439,10 @@ def evaluate_episode(environment, task, delay, trial, args, policy, heartbeat, t
             term = result["result"]["task_result"]
             recording = record(recorder.finish, complete=True, final_result=term)
             if has_graph and not state.frame_id:
-                # Use the ledger result when there is no trajectory row.
+                # Preserve the ledger result when no trajectory row was recorded.
                 recording["data_path"] = None
             result["recording"] = recording
+            result["rubrics_version"] = attempt.header["rubrics_version"]
             reason = result["result"]["stop_reason"]
             print(f"[eval] stop={reason} frames={state.frame_id}")
             record(
@@ -468,6 +479,83 @@ def record(operation, *args, **kwargs):
         return operation(*args, **kwargs)
 
 
+def _episode_transitions(episode, scoring, cameras, replaying):
+    state = episode.state
+    env, recorder, attempt = state.env, episode.recorder, episode.attempt
+
+    def step(previous, command, *, settling=False, final=False, confirming=False):
+        frame = state.frame_id
+        started = time.perf_counter()
+        token = record_score_inputs.set(scoring)
+        try:
+            current, _, _, truncated, info = env.step(command, render=False)
+        finally:
+            record_score_inputs.reset(token)
+        episode.info = info
+        info["first_success_step"] = env.term.first_success_step
+        reason = None
+        if state.has_graph and final:
+            result = episode_term(env.term, final=True)
+            if confirming:
+                if result["success"]:
+                    reason = "success"
+                elif result["failed"]:
+                    reason = "failure"
+                elif truncated:
+                    reason = "max_sim_steps"
+                elif episode.tools.inference_steps_used >= episode.tools.max_inference_steps:
+                    reason = "max_inference_steps"
+            if not confirming or reason:
+                info.update(result)
+        if not settling and not replaying:
+            reason = state.stop_reason(env.term)
+            if reason is None and truncated:
+                reason = "max_sim_steps"
+        record(recorder.record_step, state, previous.qpos, frame, info, command, settling=settling)
+        elapsed = time.perf_counter() - started
+        scoring.step_s += elapsed
+        scoring.max_step_s = max(scoring.max_step_s, elapsed)
+        scored_frame = replaying and (
+            any(check["step"] == state.frame_id for check in info["checks"])
+            or any(norm["violated_step"] == state.frame_id for norm in info["norms"])
+        )
+        if recorder.video_due(state.frame_id, boundary=bool(reason) or final or scored_frame):
+            record(recorder.record_images, dict(cameras.render(current).images), state.frame_id)
+        episode.heartbeat(state.frame_id)
+        return current, reason
+
+    def advance(previous, command, lag):
+        for i in range(lag + 1):
+            applied = command if i == lag else None
+            previous, reason = step(previous, applied)
+            if reason:
+                return previous, reason, applied is not None
+        return previous, None, True
+
+    def settle(previous, *, confirming=True):
+        start_frame = state.frame_id
+        before = bool(episode.info["success"])
+        steps = ceil(SETTLE_SECONDS * env.task.control_hz)
+        if recorder.video_due(start_frame, boundary=True):
+            record(recorder.record_images, dict(cameras.render(previous).images), start_frame)
+        command = episode.tools.settle_command()
+        for i in range(steps):
+            previous, reason = step(
+                previous, command, settling=True, final=i + 1 == steps, confirming=confirming
+            )
+            command = None
+        if confirming and reason is None:
+            attempt.metrics.setdefault("settle_retry_frames", []).append(start_frame)
+            print(f"[eval] settle retry frames={start_frame}-{state.frame_id}", flush=True)
+        else:
+            episode.settled = True
+            record(recorder.start_settle, start_frame, steps)
+            attempt.metrics["success_before_settle"] = before
+        return previous, reason
+
+    return advance, settle
+
+
 def serve_episode(
     policy,
     env,
@@ -485,87 +573,10 @@ def serve_episode(
     *,
     resume_checkpoint=None,
 ):
-    info = state.task_result()
     task = env.task
     replaying = args.harness == "replay"
-
-    settled = False
-
-    def step(previous, command, *, settling=False, final=False, confirming=False):
-        nonlocal info
-        frame = state.frame_id
-        started = time.perf_counter()
-        token = record_score_inputs.set(scoring)
-        try:
-            current, _, _, truncated, info = env.step(command, render=False)
-        finally:
-            record_score_inputs.reset(token)
-        info["first_success_step"] = env.term.first_success_step
-        reason = None
-        if state.has_graph and final:
-            result = episode_term(env.term, final=True)
-            if confirming:
-                if result["success"]:
-                    reason = "success"
-                elif result["failed"]:
-                    reason = "failure"
-                elif truncated:
-                    reason = "max_sim_steps"
-                elif tools.inference_steps_used >= tools.max_inference_steps:
-                    reason = "max_inference_steps"
-            if not confirming or reason:
-                info.update(result)
-        # The recorded timeline defines the end of motion during replay.
-        if not settling and not replaying:
-            reason = state.stop_reason(env.term)
-            if reason is None and truncated:
-                reason = "max_sim_steps"
-        record(recorder.record_step, state, previous.qpos, frame, info, command, settling=settling)
-        elapsed = time.perf_counter() - started
-        scoring.step_s += elapsed
-        scoring.max_step_s = max(scoring.max_step_s, elapsed)
-        # Replay reviews need the exact scored frames even when the playback rate is lower.
-        scored_frame = replaying and (
-            any(check["step"] == state.frame_id for check in info["checks"])
-            or any(norm["violated_step"] == state.frame_id for norm in info["norms"])
-        )
-        if recorder.video_due(state.frame_id, boundary=bool(reason) or final or scored_frame):
-            record(recorder.record_images, dict(cameras.render(current).images), state.frame_id)
-        heartbeat(state.frame_id)
-        return current, reason
-
-    def advance(previous, command, lag):
-        for i in range(lag + 1):
-            applied = command if i == lag else None
-            previous, reason = step(previous, applied)
-            if reason:
-                return previous, reason, applied is not None
-        return previous, None, True
-
-    def settle(previous, *, confirming=True):
-        """Keep the session open until the same physical hold used for final grading has passed."""
-        nonlocal settled
-        start_frame = state.frame_id
-        before = bool(info["success"])
-        steps = ceil(SETTLE_SECONDS * task.control_hz)
-        if recorder.video_due(start_frame, boundary=True):
-            record(recorder.record_images, dict(cameras.render(previous).images), start_frame)
-        command = tools.settle_command()
-        for i in range(steps):
-            previous, reason = step(
-                previous, command, settling=True, final=i + 1 == steps, confirming=confirming
-            )
-            command = None
-        if confirming and reason is None:
-            attempt.metrics.setdefault("settle_retry_frames", []).append(start_frame)
-            print(f"[eval] settle retry frames={start_frame}-{state.frame_id}", flush=True)
-        else:
-            settled = True
-            record(recorder.start_settle, start_frame, steps)
-            attempt.metrics["success_before_settle"] = before
-        return previous, reason
-
     episode = ToolEpisode(recorder, state, attempt, heartbeat, replaying=replaying)
+    advance, settle = _episode_transitions(episode, scoring, cameras, replaying)
     if replaying:
         tool_class = SolverReplay
     else:
@@ -583,13 +594,13 @@ def serve_episode(
         on_admit=episode.admit,
         on_timing=episode.timing,
     )
+    episode.tools = tools
     if not replaying:
         if args.protocol != POLICY_PROTOCOL:
             tools.for_agents()
         tools.reason = state.initial_stop
     if resume_checkpoint is not None:
         _restore_tools_state(tools, episode, resume_checkpoint, attempt.path)
-    episode.tools = tools
     record(recorder.record_delay_rng, tools.delay_rng)
     record(recorder.record_images, dict(tools.obs.images), state.frame_id)
     if not replaying and tools.reason == "success":
@@ -640,6 +651,7 @@ def serve_episode(
                     start,
                     args.timeout,
                     args.startup_timeout,
+                    mcp_host=args.mcp_host,
                     resume_checkpoint=resume_checkpoint,
                 )
             )
@@ -649,7 +661,7 @@ def serve_episode(
                 tools.warmup.result()
     error_type = stop_error_type(tools.reason) or (failure.error_type if failure else None)
     heartbeat(state.frame_id)
-    if not settled:
+    if not episode.settled:
         settle(tools.obs, confirming=False)
     return dict(
         status="completed",
@@ -657,9 +669,9 @@ def serve_episode(
         error=str(failure) if failure is not None else None,
         reward_valid=policy_for(error_type).reward_valid,
         result=dict(
-            task_result=info,
+            task_result=episode.info,
             stop_reason=tools.reason,
-            first_success_step=info["first_success_step"],
+            first_success_step=episode.info["first_success_step"],
             inference_steps_used=tools.inference_steps_used,
             max_inference_steps=tools.max_inference_steps,
             sim_steps_used=state.frame_id,
@@ -713,6 +725,8 @@ class ToolEpisode:
 
     def __init__(self, recorder, state, attempt, heartbeat, *, replaying=False):
         self.recorder, self.state, self.attempt, self.heartbeat = recorder, state, attempt, heartbeat
+        self.info = state.task_result()
+        self.settled = False
         self.tools = None
         self.last_reply = self.activity = time.monotonic()
         self.capture = 0
@@ -853,7 +867,7 @@ class ToolEpisode:
                 "epoch": tools.epoch,
                 "id": tools.id,
                 "published_frame": tools.published_frame,
-                "origin": tools.origin.copy(),
+                "motion": tools.motion,
                 "hold": tools.hold.copy(),
                 "delay_rng": tools.delay_rng.bit_generator.state if tools.delay_rng is not None else None,
                 "reason": tools.reason,
@@ -942,11 +956,11 @@ def run_policy(policy, episode, start, timeout):
         raise TrialError("mcp_error", str(error)) from error
 
 
-async def probe_robot_mcp(url, tools):
+async def probe_robot_mcp(url, tools, *, headers=None):
     """Check the worker's live MCP transport before inviting the agent."""
     from tools.agent.core.agent import mcp_client  # noqa: PLC0415 (b) Only MCP workers need the client.
 
-    async with mcp_client(url, timeout=30.0) as client:
+    async with mcp_client(url, timeout=30.0, headers=headers) as client:
         specs = (await client.list_tools()).tools
         names = sorted(t.name for t in specs)
         if names != sorted(tools.allowed_tools()) or any(
@@ -982,27 +996,74 @@ async def probe_robot_mcp(url, tools):
                     or image["camera"] != cameras[0].name
                 ):
                     raise TrialError("mcp_error", "Invalid initial camera image")
-            report.update(camera=image["camera"], jpeg_sha256=sha256(data).hexdigest())
+            report["camera"] = image["camera"]
         return report
 
 
-async def run_mcp_episode(policy, episode, start, timeout, startup_timeout, *, resume_checkpoint=None):
-    import aiohttp  # noqa: PLC0415 (b) WebSocket policies work without the optional agent extra.
-
-    tools = episode.tools
-    attempt = episode.attempt
-    workspace = attempt.path / "agent/sandbox/workspace"
-    workspace.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    workspace.mkdir(exist_ok=True)
-    (workspace / "cameras").mkdir(exist_ok=True)
-    changed = asyncio.Event()
-    tool_failure = asyncio.get_running_loop().create_future()
-    probing = not start["finished"] and start["robot_tools"] != "replay"
+def _mcp_callbacks(policy, episode, start, timeout, resume_checkpoint, changed, mcp_token):
+    tools, attempt = episode.tools, episode.attempt
 
     async def activity(_request):
         episode.activity = time.monotonic()
         changed.set()
         return Response(status_code=204)
+
+    async def announce(client, url):
+        metadata = dict(
+            task=start["task"],
+            finished=start["finished"],
+            max_inference_steps=tools.max_inference_steps,
+            robot_description=start["robot_description"],
+            robot_tools=start["robot_tools"],
+            mcp_url=url + "/mcp",
+        )
+        if mcp_token:
+            metadata["mcp_token"] = mcp_token
+        else:
+            metadata["recording"] = str(attempt.path)
+        if resume_checkpoint is not None:
+            metadata["resume"] = {
+                "frame": episode.state.frame_id,
+                "inference_steps_used": tools.inference_steps_used,
+                "queries_used": tools.queries_used,
+            }
+            if not mcp_token:
+                agent = resume_checkpoint.get("agent") or read_agent_session_state(attempt.path)
+                for key in ("harness", "thread_id", "session_id", "usage"):
+                    if key in agent:
+                        metadata["resume"][key] = agent[key]
+        with error_boundary("mcp_error"):
+            async with client.post(policy, json=metadata, allow_redirects=mcp_token is None) as response:
+                if mcp_token and 300 <= response.status < 400:
+                    raise TrialError("mcp_error", "Set --agent-endpoint to the final episode URL")
+                response.raise_for_status()
+                return None if response.status == 204 else await response.json()
+
+    async def watchdog():
+        while True:
+            try:
+                async with asyncio.timeout(episode.remaining(timeout)):
+                    await changed.wait()
+            except TimeoutError:
+                return
+            changed.clear()
+
+    return activity, announce, watchdog
+
+
+async def run_mcp_episode(
+    policy, episode, start, timeout, startup_timeout, *, mcp_host=None, resume_checkpoint=None
+):
+    import aiohttp  # noqa: PLC0415 (b) WebSocket policies work without the optional agent extra.
+
+    tools = episode.tools
+    attempt = episode.attempt
+    host = mcp_host or "127.0.0.1"
+    mcp_token = secrets.token_urlsafe(32) if mcp_host else None
+    auth = f"Bearer {mcp_token}" if mcp_token else None
+    changed = asyncio.Event()
+    tool_failure = asyncio.get_running_loop().create_future()
+    probing = not start["finished"] and start["robot_tools"] != "replay"
 
     def call(name, arguments):
         if probing:
@@ -1025,47 +1086,19 @@ async def run_mcp_episode(policy, episode, start, timeout, startup_timeout, *, r
                 tool_failure.set_result(error)
             raise
 
-    async def announce(client, url):
-        metadata = dict(
-            task=start["task"],
-            finished=start["finished"],
-            max_inference_steps=tools.max_inference_steps,
-            robot_description=start["robot_description"],
-            robot_tools=start["robot_tools"],
-            recording=str(attempt.path),
-            mcp_url=url + "/mcp",
-        )
-        if resume_checkpoint is not None:
-            agent_state = resume_checkpoint.get("agent") or read_agent_session_state(attempt.path)
-            metadata["resume"] = {
-                "frame": episode.state.frame_id,
-                "inference_steps_used": tools.inference_steps_used,
-                "queries_used": tools.queries_used,
-                **{
-                    k: agent_state[k]
-                    for k in ("harness", "thread_id", "session_id", "usage")
-                    if k in agent_state
-                },
-            }
-        with error_boundary("mcp_error"):
-            async with client.post(policy, json=metadata) as response:
-                response.raise_for_status()
-                return None if response.status == 204 else await response.json()
-
-    async def watchdog():
-        while True:
-            try:
-                async with asyncio.timeout(episode.remaining(timeout)):
-                    await changed.wait()
-            except TimeoutError:
-                return
-            changed.clear()
-
+    activity, announce, watchdog = _mcp_callbacks(
+        policy, episode, start, timeout, resume_checkpoint, changed, mcp_token
+    )
     mcp = tools.server(call)
     app = Starlette(routes=[Route("/activity", activity, methods=["POST"])])
 
     # The SDK handler is ASGI. Dispatch the exact endpoint without a mount redirect.
     async def route(scope, receive, send):
+        if auth:
+            supplied = dict(scope["headers"]).get(b"authorization", b"")
+            if not secrets.compare_digest(supplied, auth.encode("ascii")):
+                await Response(status_code=401)(scope, receive, send)
+                return
         if scope["path"] == "/mcp":
             await mcp.handle_request(scope, receive, send)
         else:
@@ -1076,20 +1109,31 @@ async def run_mcp_episode(policy, episode, start, timeout, startup_timeout, *, r
     )
     server.config.load()
     server.lifespan = server.config.lifespan_class(server.config)
-    cameras = os.open(workspace / "cameras", os.O_DIRECTORY)
+    # Remote clients receive the original binary payloads via MCP's JSON encoder.
+    cameras = None
+    if not mcp_host:
+        workspace = attempt.path / "agent/sandbox/workspace"
+        workspace.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        workspace.mkdir(exist_ok=True)
+        (workspace / "cameras").mkdir(exist_ok=True)
+        cameras = os.open(workspace / "cameras", os.O_DIRECTORY)
     try:
         with error_boundary("mcp_error"), socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+            listener.bind((host, 0))
+            url = f"http://{host}:{listener.getsockname()[1]}"
             async with (
                 mcp.run(),
                 aiohttp.ClientSession(
-                    timeout=aiohttp.ClientTimeout(total=None, sock_connect=startup_timeout)
+                    connector=aiohttp.TCPConnector(local_addr=(host, 0)) if mcp_host else None,
+                    timeout=aiohttp.ClientTimeout(total=None, sock_connect=startup_timeout),
                 ) as client,
             ):
                 await server.startup(sockets=[listener])
                 if probing:
-                    attempt.header["mcp_preflight"] = await probe_robot_mcp(url + "/mcp", tools)
+                    headers = {"Authorization": auth} if auth else None
+                    attempt.header["mcp_preflight"] = await probe_robot_mcp(
+                        url + "/mcp", tools, headers=headers
+                    )
                     probing = False
                 episode.last_reply = episode.activity = time.monotonic()
                 episode.heartbeat(None)
@@ -1122,7 +1166,28 @@ async def run_mcp_episode(policy, episode, start, timeout, startup_timeout, *, r
         else:
             raise TrialError("worker_timeout", "MCP episode inactivity deadline expired")
     finally:
-        os.close(cameras)
+        if cameras is not None:
+            os.close(cameras)
+
+
+def _record_physics(attempt, physics) -> None:
+    """Record the actual solver and its device after scene construction or checkpoint restore."""
+    rigid = physics.rigid_solver
+    solver = device = None
+    if rigid is not None:
+        solver = type(rigid).__name__
+        device = str(rigid.model.device)
+        if isinstance(rigid, newton.solvers.SolverMuJoCo):
+            solver = "mujoco" if rigid.use_mujoco_cpu else "mujoco_warp"
+            if rigid.use_mujoco_cpu:
+                device = "cpu"
+    attempt.header["evaluation"].update(
+        integration_hz=1.0 / physics.physics_dt,
+        physics_steps_per_control=physics.decimation,
+        model_device=str(physics.model.device),
+        rigid_solver=solver,
+        rigid_device=device,
+    )
 
 
 def _validate_checkpoint(checkpoint, trial, source) -> None:
@@ -1158,10 +1223,11 @@ def _restore_tools_state(tools, episode, checkpoint: dict, attempt_path) -> None
     if "epoch" in saved:
         tools.epoch = saved["epoch"]
     tools.published_frame = saved.get("published_frame")
-    if "origin" in saved:
-        tools.origin = np.asarray(saved["origin"], dtype=float).copy()
+    tools.motion = saved.get("motion")
     if "hold" in saved:
         tools.hold = np.asarray(saved["hold"], dtype=float).copy()
+        if tools.planar:
+            tools.hold[tools.base_slice] = 0
     if tools.delay_rng is not None and saved.get("delay_rng") is not None:
         tools.delay_rng.bit_generator.state = saved["delay_rng"]
     tools.reason = saved.get("reason")

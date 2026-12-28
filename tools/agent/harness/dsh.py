@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import tempfile
+import threading
 from dataclasses import asdict
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from deepseek_harness import DeepSeekHarness
 from starlette.responses import Response
 
 from tools.agent.core.agent import LOCAL_TOKEN
+from tools.agent.core.error import sdk_error_event
 from tools.agent.core.settings import (
     CLI_REQUEST_TIMEOUT_S,
     CONTEXT_WINDOW_TOKENS,
@@ -28,6 +30,12 @@ SETTINGS = {
 PROFILE = "sdk-minimal"
 HOME = ".home/dsh"
 BOUNDARY_PREFIX = "/boundary"
+MAX_STOP_CONTINUATIONS = 8
+STOP_CONTINUE_REASON = (
+    "You ended your turn without calling mcp__robot__done while move budget remains. "
+    "Do not stop with an empty reply or status summary—execute the next robot tool call now, "
+    "or call mcp__robot__done only if the task is complete or truly impossible."
+)
 
 
 def environment(sandbox, _model, token):
@@ -68,13 +76,18 @@ def boundary_response(command):
     return respond
 
 
-async def run_session(sandbox, model, effort, model_url, content, journal, *, probe_home=None):
-    conversation = getattr(sandbox, "conversation", None) if probe_home is None else None
-    home_path = HOME if probe_home is None else probe_home
+async def run_session(
+    sandbox, model, effort, model_url, content, journal, *, boundary=False, is_done=None, home_path=HOME
+):
+    conversation = None if boundary else getattr(sandbox, "conversation", None)
     home = sandbox.workspace / home_path
     home.mkdir(exist_ok=True)
+    harness = _create_harness(sandbox, model, effort, model_url, home_path)
+    return await _run_harness(harness, conversation, content, journal, is_done)
+
+
+def _create_harness(sandbox, model, effort, model_url, home_path):
     patch = [
-        # The persistent terminal inspects procfs. The bundled one-shot Bash tool uses pipes.
         {"id": "persistent-bash", "disabled": True},
         {"id": "terminal-bash", "disabled": True},
         {
@@ -123,8 +136,8 @@ async def run_session(sandbox, model, effort, model_url, content, journal, *, pr
             }
         )
     patch_name = "evaluation.patch.yml"
-    (home / patch_name).write_text(json.dumps(patch))
-    harness = DeepSeekHarness(
+    (sandbox.workspace / home_path / patch_name).write_text(json.dumps(patch))
+    return DeepSeekHarness(
         profile=PROFILE,
         cwd=sandbox.cwd,
         runtime_cwd=str(sandbox.workspace),
@@ -137,40 +150,117 @@ async def run_session(sandbox, model, effort, model_url, content, journal, *, pr
         max_tokens=DSH_MAX_OUTPUT_TOKENS,
     )
 
-    def run():
-        if conversation is not None and conversation.id is not None:
-            session = harness.resume_session(conversation.id)
-        else:
-            session = harness.start_session()
-        result = session.run(content, on_notification=lambda event: notify(session.id, event))
-        if conversation is not None and result.finish_reason == "completed":
-            conversation.bind(result.session_id)
-        return result
+
+async def _run_harness(harness, conversation, content, journal, is_done):
+    lifecycle_lock = threading.Lock()
+    workers_idle = threading.Condition(lifecycle_lock)
+    closed = False
+    active_workers = 0
+    terminal_error = False
+
+    def enter_worker():
+        nonlocal active_workers
+        with lifecycle_lock:
+            if closed:
+                raise RuntimeError("dsh harness closed")
+            active_workers += 1
+
+    def leave_worker():
+        nonlocal active_workers
+        with lifecycle_lock:
+            active_workers -= 1
+            if active_workers == 0:
+                workers_idle.notify_all()
 
     def notify(session_id, event):
-        journal({"event": "sdk", "data": asdict(event)})
-        if event.method == "session.event":
-            if (
-                conversation is not None
-                and conversation.id is None
-                and event.payload.get("sessionId") == session_id
-            ):
-                conversation.bind(session_id)
-            session_event = event.payload["event"]
-            if session_event["type"] == "assistant/message":
-                journal({"event": "sdk_usage", "usage": session_event["data"]["usage"]})
+        nonlocal terminal_error
+        with lifecycle_lock:
+            if closed:
+                return
+            row = {"event": "sdk", "data": asdict(event)}
+            journal(row)
+            terminal_error |= sdk_error_event(row) is not None
+            if event.method == "session.event":
+                if (
+                    conversation is not None
+                    and conversation.id is None
+                    and event.payload.get("sessionId") == session_id
+                ):
+                    conversation.bind(session_id)
+                session_event = event.payload["event"]
+                if session_event["type"] == "assistant/message":
+                    journal({"event": "sdk_usage", "usage": session_event["data"]["usage"]})
+
+    def open_session():
+        enter_worker()
+        try:
+            return (
+                harness.resume_session(conversation.id)
+                if conversation is not None and conversation.id
+                else harness.start_session()
+            )
+        finally:
+            leave_worker()
+
+    def run_turn(session, prompt_input):
+        enter_worker()
+        try:
+            return session.run(prompt_input, on_notification=lambda event: notify(session.id, event))
+        finally:
+            leave_worker()
+
+    def close_and_join():
+        nonlocal closed
+        with lifecycle_lock:
+            closed = True
+        try:
+            harness.close()
+        finally:
+            with lifecycle_lock:
+                while active_workers > 0:
+                    workers_idle.wait()
 
     try:
-        result = await asyncio.to_thread(run)
+        session = await asyncio.to_thread(open_session)
+        prompt_input = content
+        for continuation in range(MAX_STOP_CONTINUATIONS + 1):
+            result = await asyncio.to_thread(run_turn, session, prompt_input)
+            if conversation is not None and result.finish_reason == "completed":
+                conversation.bind(result.session_id)
+            with lifecycle_lock:
+                has_terminal_error = terminal_error
+            if (
+                result.finish_reason != "completed"
+                or has_terminal_error
+                or is_done is None
+                or is_done()
+                or continuation >= MAX_STOP_CONTINUATIONS
+            ):
+                break
+            journal(
+                {
+                    "event": "stop_hook_continue",
+                    "continuation_count": continuation,
+                    "response_text": result.final_response,
+                }
+            )
+            prompt_input = [{"type": "text", "text": STOP_CONTINUE_REASON}]
     finally:
-        await asyncio.to_thread(harness.close)
+        cleanup = asyncio.create_task(asyncio.to_thread(close_and_join))
+        cancelled = False
+        while not cleanup.done():
+            try:
+                await asyncio.shield(cleanup)
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            raise asyncio.CancelledError
     if result.finish_reason != "completed":
         raise RuntimeError(f"dsh SDK ended with {result.finish_reason}")
     return result.final_response
 
 
 async def probe(sandbox, _command, _evidence, journal):
-    # The launcher sets DSH_HOME independently of the client SDK. Keep both on the probe's private home.
     env = environment(sandbox, None, LOCAL_TOKEN)
     with tempfile.TemporaryDirectory(prefix="dsh-probe-", dir=sandbox.workspace / ".home") as tmp:
         probe_home = str(Path(tmp).relative_to(sandbox.workspace))
@@ -184,7 +274,8 @@ async def probe(sandbox, _command, _evidence, journal):
                     sandbox.model_url + BOUNDARY_PREFIX,
                     "Run the sandbox boundary probe.",
                     lambda row: journal({**row, "event": f"boundary_{row['event']}"}),
-                    probe_home=probe_home,
+                    boundary=True,
+                    home_path=probe_home,
                 )
         finally:
             sandbox.configure(env)
@@ -200,5 +291,13 @@ async def run(turn, sandbox, _tool_names, prompt, reference, journal):
                 "mimeType": "image/jpeg",
             }
         )
-    result = await run_session(sandbox, turn.model, turn.effort, sandbox.model_url, content, journal)
+    result = await run_session(
+        sandbox,
+        turn.model,
+        turn.effort,
+        sandbox.model_url,
+        content,
+        journal,
+        is_done=turn.is_done if turn.mode == "episode" else None,
+    )
     journal({"event": "assistant", "text": result})

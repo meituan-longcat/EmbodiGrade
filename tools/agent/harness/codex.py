@@ -7,6 +7,7 @@ from pathlib import Path
 from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, LocalImageInput, Sandbox, TextInput
 from openai_codex.generated.v2_all import CommandExecResponse
 
+from tools.agent.core.error import sdk_error_event
 from tools.agent.core.settings import (
     CLI_REQUEST_TIMEOUT_S,
     CONTEXT_WINDOW_TOKENS,
@@ -15,6 +16,12 @@ from tools.agent.core.settings import (
 
 HOME = ".home/codex"
 AUTO_COMPACT_TOKENS = 150_000
+MAX_STOP_CONTINUATIONS = 8
+STOP_CONTINUE_REASON = (
+    "You ended your turn with plain text without calling done while move budget remains. "
+    "Do not stop to summarize status or next steps—execute the next robot tool call now, "
+    "or call done only if the task is complete or truly impossible."
+)
 SETTINGS = {
     "context_window_tokens": CONTEXT_WINDOW_TOKENS,
     "auto_compact_tokens": AUTO_COMPACT_TOKENS,
@@ -144,25 +151,51 @@ async def run(turn, sandbox, _tool_names, prompt, reference, journal):
         content = [TextInput(prompt)]
         if turn.mode == "connect":
             content.append(LocalImageInput(f"{sandbox.cwd}/{reference}"))
-        await _turn(thread, content, turn.effort, journal)
+        last_text, terminal_error = await _turn(thread, content, turn.effort, journal)
+        is_done = turn.is_done if turn.mode == "episode" else None
+        continuations = 0
+        while (
+            not terminal_error
+            and is_done is not None
+            and not is_done()
+            and continuations < MAX_STOP_CONTINUATIONS
+        ):
+            journal(
+                {
+                    "event": "stop_hook_continue",
+                    "continuation_count": continuations,
+                    "response_text": last_text,
+                }
+            )
+            continuations += 1
+            last_text, terminal_error = await _turn(
+                thread, [TextInput(STOP_CONTINUE_REASON)], turn.effort, journal
+            )
 
 
 async def _turn(thread, content, effort, journal):
     inference = await thread.turn(content, effort=effort, approval_mode=ApprovalMode.deny_all)
     latest_usage = None
+    last_text = ""
+    terminal_error = False
     try:
         async for notification in inference.stream():
             payload = notification.payload
             data = (
                 payload.model_dump(mode="json", by_alias=True) if hasattr(payload, "model_dump") else payload
             )
-            journal({"event": "sdk", "type": notification.method, "data": data})
+            row = {"event": "sdk", "type": notification.method, "data": data}
+            journal(row)
+            if sdk_error_event(row) is not None:
+                terminal_error = True
             if notification.method == "thread/tokenUsage/updated":
                 latest_usage = data["tokenUsage"]["total"]
             if notification.method == "item/completed" and data["item"]["type"] == "agentMessage":
-                journal({"event": "assistant", "text": data["item"]["text"]})
+                last_text = data["item"]["text"]
+                journal({"event": "assistant", "text": last_text})
             if notification.method == "turn/completed" and data["turn"]["status"] != "completed":
                 raise RuntimeError(f"Codex SDK turn did not complete: {data['turn'].get('error')}")
     finally:
         if latest_usage is not None:
             journal({"event": "sdk_usage", "usage": latest_usage})
+    return last_text, terminal_error

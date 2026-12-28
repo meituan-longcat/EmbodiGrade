@@ -40,8 +40,15 @@ from sim.robots.kinematics import (
     simultaneous_collisions,
     world_goal,
 )
+from sim.robots.planar import PlanarMotion, base_path, planar_matrices, planar_pose, planar_poses
 from sim.utils import REPO, SETTLE_SECONDS, get, plain
-from sim.utils.geometry import column_matrices, inverse_transform_points, quat_angle, transform_points, unit
+from sim.utils.geometry import (
+    column_matrices,
+    inverse_transform_points,
+    quat_angle,
+    transform_points,
+    unit,
+)
 from sim.world.privileged import collision_surfaces
 from sim.world.scene_graph import node_collision_shapes, rigid_contact_loads
 
@@ -54,10 +61,14 @@ FK_ROWS = 64
 # The warm-up trajectory is computed and discarded; nothing moves.
 WARMUP_LIFT_M = 0.02
 MAX_OBSTACLES = 64
+# Bound the allocation for a single dense path even on episodes without a frame limit.
+MAX_PLAN_ROWS = 65536
 FREE_QUERY_DESCRIPTION = " Free: it neither moves the robot nor uses the move budget."
 PLANAR_BASE_ACTION = (
-    "[vx, vy, wz] in robot_base. X points forward and Y points left (m/s). "
-    "Positive wz turns about +Z (rad/s)."
+    "[dx, dy, dyaw] per row in metres, metres and radians. Each row adds a displacement in "
+    "the previous target's axes (+X forward, +Y left), then turns about +Z. Start from the "
+    "measured base at call time. A single row may specify the entire trip. Zero holds the "
+    "target. Joint targets are absolute."
 )
 STANDARD_TOOLS = (
     "move",
@@ -188,12 +199,25 @@ class PlanningFailure(ValueError):
 @dataclass(frozen=True)
 class Goal:
     arm: str
-    world_pose: np.ndarray
+    world_pose: np.ndarray | None
     cartesian: bool
     closure: float | None
     joint_positions: np.ndarray | None = None
     use_torso: bool = False
     use_torso_explicit: bool = False
+    base_delta: np.ndarray | None = None
+
+
+@dataclass(frozen=True)
+class _SpecContext:
+    num: dict
+    goal: dict
+    goals: dict
+    goal_fields: str
+    torso_note: str
+    head_note: str
+    motion_limits: str
+    move: dict
 
 
 class InvalidToolCall(ValueError):
@@ -515,8 +539,8 @@ class RobotTools:
         self.on_success = on_success
         self.on_admit, self.on_timing = on_admit, on_timing
         self.epoch = uuid4().hex
-        self.origin = np.linalg.inv(self.base())
         robot = env.task.robot
+        self.planar = robot.planar_base
         self.command = CommandType.MOBILE_QPOS if robot.mobile_control else CommandType.QPOS
         self.layout = {}
         self.parts = {p.name: p for p in robot.parts}
@@ -571,6 +595,7 @@ class RobotTools:
                 )
             )
             if kind == "base":
+                self.card_parts[-1]["fields"] = ["dx", "dy", "dyaw"]
                 self.card_parts[-1]["description"] = PLANAR_BASE_ACTION
             start += n
         for entry in self.card_parts:
@@ -594,6 +619,9 @@ class RobotTools:
             speeds = env.physics.control.joint_target_qd.numpy()[env.physics.drive_dofs]
             self.hold = np.r_[self.hold, speeds]
         self.hold[self.grip_columns] = 1 - self.hold[self.grip_columns]
+        self.base_slice = self.layout[self.planar.name] if self.planar else None
+        if self.planar:
+            self.hold[self.base_slice] = 0
         self.depth = depth
         self.published_frame = None
         self.motion = None
@@ -671,8 +699,8 @@ class RobotTools:
     def card(self):
         robot = self.env.task.robot
         units = dict(position="m", angle="rad")
-        if robot.planar_base:
-            units["base_velocity"] = "m/s,m/s,rad/s"
+        if self.planar:
+            units["base_delta"] = "m,m,rad"
         if robot.drive_wheels:
             units["wheel_velocity"] = "rad/s"
         return dict(
@@ -701,12 +729,40 @@ class RobotTools:
         return (*STANDARD_TOOLS, "navigate") if self.navigation else STANDARD_TOOLS
 
     def specs(self):
-        base = (
-            " The planar base columns are " + PLANAR_BASE_ACTION + " End the trajectory with zero "
-            "base velocities to stop."
-            if self.env.task.robot.planar_base
-            else ""
-        )
+        context = self._spec_context()
+        parameters, camera_names = self._spec_parameters(context)
+        descriptions = self._spec_descriptions(context, camera_names)
+        if self.plan_obstacles:
+            parameters["plan"]["properties"]["obstacles"] = obstacle_schema(
+                "Optional collision boxes estimated by the caller from its observations."
+            )
+            descriptions["plan"] += " The planner can also avoid boxes supplied in obstacles."
+        tools = [
+            types.Tool(name=name, description=descriptions[name], inputSchema=schema)
+            for name, schema in parameters.items()
+        ]
+        if self.navigation:
+            tools.append(
+                types.Tool(
+                    name="navigate",
+                    description="Move the base by a local displacement while holding the arm and gripper "
+                    "targets. Uses one move and returns "
+                    "whether the base reached the target and settled, plus the current observation.",
+                    inputSchema=obj(
+                        {
+                            "target": dict(
+                                array(context.num, 3, 3),
+                                description="Local [dx, dy, dyaw] in metres and radians.",
+                            )
+                        },
+                        ("target",),
+                    ),
+                )
+            )
+        return tools
+
+    def _spec_context(self):
+        base = " The planar base columns are " + PLANAR_BASE_ACTION if self.planar else ""
         num = {"type": "number"}
         target_label = "Part to command." if len(self.targets) > len(self.arms) else "Arm to command."
         goal_props = dict(
@@ -743,18 +799,42 @@ class RobotTools:
         goal["anyOf"] = [
             {"required": [key]} for key in goal["properties"] if key not in ("target", "use_torso")
         ]
-        goals = dict(
-            array(goal, 1, len(self.targets)),
-            description="One goal per selected target, up to all listed targets in one call. "
-            "Each goal needs at least one of position, quaternion_wxyz or gripper. "
-            "An omitted pose component keeps its current value and an omitted gripper keeps its command."
-            if self.grippers
-            else "One goal per selected target, up to all listed targets in one call. "
-            "Each goal needs position or quaternion_wxyz. An omitted component keeps its current value.",
-        )
-        goal_limits = (
-            " Each goal needs target and at least one of position (exactly 3 numbers), "
+        motion_goal = goal
+        count = len(self.targets)
+        base_goal = ""
+        if self.planar:
+            count += 1
+            base_goal = (
+                f" For target='{self.planar.name}', position_xy=[dx, dy] (m) and yaw (rad) give the "
+                "total displacement and turn in the call-start robot_base frame. Either may be omitted "
+                "for zero. Omit the base to lock it, or list just its target to let IK move it for a "
+                "pose goal. All end-effector poses are absolute in that same call-start frame."
+            )
+            motion_goal = {
+                "anyOf": [
+                    goal,
+                    obj(
+                        {
+                            "target": dict(type="string", enum=[self.planar.name]),
+                            "position_xy": dict(array(num, 2, 2), description="Forward and left in metres."),
+                            "yaw": dict(num, description="Relative turn about +Z in radians."),
+                        },
+                        ["target"],
+                    ),
+                ]
+            }
+        goal_fields = (
+            " needs target and at least one of position (exactly 3 numbers), "
             "quaternion_wxyz (exactly 4 numbers)" + (", or gripper in [0, 1]." if self.grippers else ".")
+        )
+        fields = (" Each non-base goal" if self.planar else " Each goal") + goal_fields
+        goals = dict(
+            array(motion_goal, 1, count),
+            description="One goal per selected target."
+            + fields
+            + " An omitted pose component keeps its current value."
+            + (" An omitted gripper keeps its command." if self.grippers else "")
+            + base_goal,
         )
         torso_note = (
             " Arm goals automatically coordinate with the torso (including simultaneous dual-arm goals); "
@@ -767,15 +847,14 @@ class RobotTools:
             if self.head is not None
             else ""
         )
-        arm_limits = (
-            f" Supply 1 to {len(self.targets)} goals, at most one per target." + torso_note + head_note
-        )
+        arm_limits = f" Supply 1 to {count} goals, at most one per target." + torso_note + head_note
+        motion_limits = arm_limits + fields + base_goal
         row_limits = f" Actions require one or more rows of exactly {len(self.hold)} finite numbers each."
         if self.grippers:
             row_limits += " Gripper columns must be in [0, 1]."
         actions = dict(
             array(array(num, len(self.hold), len(self.hold)), 1),
-            description="Whole-robot commands, executed one row per control step."
+            description="Whole-robot commands with absolute joint targets, executed one row per control step."
             + row_limits
             + " Columns follow Action columns in brief/robot.md. "
             "observation.hold_action is the current row. A joint may change by at most 1.0 between "
@@ -784,6 +863,13 @@ class RobotTools:
             "Actions returned by plan can be passed unchanged." + base,
         )
         move = dict(obj({"goals": goals, "actions": actions}), minProperties=1, maxProperties=1)
+        return _SpecContext(num, goal, goals, goal_fields, torso_note, head_note, motion_limits, move)
+
+    def _spec_parameters(self, context):
+        num = context.num
+        goals = context.goals
+        goal = context.goal
+        move = context.move
         camera_names = [c.name for c in self.env.task.robot.cameras]
         observation_fields = {}
         if camera_names:
@@ -843,6 +929,13 @@ class RobotTools:
             "get_observation": obj(observation_fields),
             "done": obj({}),
         }
+        return parameters, camera_names
+
+    def _spec_descriptions(self, context, camera_names):
+        goal_fields = context.goal_fields
+        torso_note = context.torso_note
+        head_note = context.head_note
+        motion_limits = context.motion_limits
         kinds = f" reason.kind is one of {', '.join(get_args(FailureKind))}."
         errors = (
             " An unreachable reason gives position_error_m and orientation_error_rad of the closest IK "
@@ -861,20 +954,22 @@ class RobotTools:
             "move": (
                 "Move the robot and return the observation afterwards. Every call uses one move from the "
                 "budget, even when planning fails, so check uncertain goals with plan or solve_ik first. "
-                "Give exactly one of goals or actions."
-                + arm_limits
-                + goal_limits
-                + row_limits
-                + " For goals, the "
-                "listed arms are planned into one trajectory from the measured state and move together, "
-                "and a goal's gripper closure is applied after its arm reaches the pose. actions: commands "
-                "executed one row per control step, such as those returned by plan. The simulation "
-                "advances only while a move executes; time does not pass between calls."
-                + base
+                "Give exactly one of goals or actions (see schema for fields and limits). "
+                "For goals, listed arms are planned into one trajectory from the measured state and move "
+                "together; gripper closure applies after the arm reaches its pose. actions execute one "
+                "row per control step, such as those returned by plan. Simulation advances only during "
+                "move calls."
                 + (
-                    f" After the last row the robot holds the final targets until its joints stop moving "
-                    f"(at most {SETTLE_LIMIT_S:g} s of simulation), so the returned state has settled."
+                    f" After the last row the robot holds final targets until settled "
+                    f"(at most {SETTLE_LIMIT_S:g} s)."
                     if self.settle_moves
+                    else ""
+                )
+                + (
+                    " The base follows the final displacement to a stop. motion.base_delta reports the "
+                    "measured displacement; reached poses use the call-start frame and the new observation "
+                    "uses the new base frame."
+                    if self.planar
                     else ""
                 )
                 + " observation.motion reports frames_executed, status (executed, failed or stopped) "
@@ -883,11 +978,20 @@ class RobotTools:
                 + failure
             ),
             "plan": (
-                "Plan end-effector goals into joint-target actions from the measured state, exactly as move "
+                "Plan goals into whole-robot actions from the measured state, exactly as move "
                 "would, and return them without executing. Pass the returned actions to move to execute "
                 "that trajectory. path gives, for each planned arm, tool_positions and "
                 "fingertip_positions in robot_base for every row, so the swept path can be checked "
-                "against the table and objects." + arm_limits + goal_limits + free + planning + failure
+                "against the table and objects."
+                + (
+                    " See the goals schema for target fields and base delta semantics. "
+                    "path also includes per-step base deltas."
+                    if self.planar
+                    else motion_limits
+                )
+                + free
+                + planning
+                + failure
             ),
             "solve_ik": (
                 "Solve inverse kinematics for each candidate goal independently, starting from the current "
@@ -898,10 +1002,12 @@ class RobotTools:
                     if self.torso is not None
                     else ""
                 )
+                + (" The base is held fixed." if self.planar else "")
                 + " A candidate with a gripper closure is also checked for the gripper stroke. Test many "
                 "positions and orientations in one call to find a reachable grasp; forward_kinematics shows "
                 "where a solution puts the tool and fingertips. Supply one or more candidates."
-                + goal_limits
+                + " Each candidate"
+                + goal_fields
                 + torso_note
                 + head_note
                 + free
@@ -917,13 +1023,17 @@ class RobotTools:
             ),
             "info": (
                 "Robot description: each arm's kinematic URDF (base_link root, tool_link tool), joint and "
-                "link mapping, each arm root pose in world, frames, units and the current camera calibration."
-                + free
+                "link mapping, arm roots and camera calibration in robot_base." + free
             ),
             "get_observation": (
                 "Current robot state and episode status. robot_state.arms gives each arm's eef_pose (the "
                 "tool frame in robot_base) and gripper_closure (0 open, 1 closed); hold_action is the joint "
                 "target row being held; status gives inference_steps_used out of max_inference_steps. "
+                + (
+                    "robot_state.base.delta is the last move's measured [dx, dy, dyaw]. "
+                    if self.planar
+                    else ""
+                )
                 + (
                     f" List 1 to {len(camera_names)} distinct camera names to save their current "
                     "frames as native-resolution JPEGs under cameras/. Use the exact paths returned. "
@@ -940,33 +1050,7 @@ class RobotTools:
                 "part of the task is complete."
             ),
         }
-        if self.plan_obstacles:
-            parameters["plan"]["properties"]["obstacles"] = obstacle_schema(
-                "Optional collision boxes estimated by the caller from its observations."
-            )
-            descriptions["plan"] += " The planner can also avoid boxes supplied in obstacles."
-        tools = [
-            types.Tool(name=name, description=descriptions[name], inputSchema=schema)
-            for name, schema in parameters.items()
-        ]
-        if self.navigation:
-            tools.append(
-                types.Tool(
-                    name="navigate",
-                    description="Move the planar base to a world pose while holding the arm and gripper "
-                    "targets. Begin with zero commanded base velocity. Uses one move and returns "
-                    "whether the base reached the target and settled, plus the current observation.",
-                    inputSchema=obj(
-                        {
-                            "target": dict(
-                                array(num, 3, 3), description="World [x, y, yaw] in metres and radians."
-                            )
-                        },
-                        ("target",),
-                    ),
-                )
-            )
-        return tools
+        return descriptions
 
     def server(self, call=None):
         """Create the official MCP Streamable HTTP session manager for this environment."""
@@ -994,7 +1078,7 @@ class RobotTools:
         return StreamableHTTPSessionManager(server, json_response=True, stateless=True)
 
     def robot_state(self):
-        """Read measured joints and end-effectors in robot_base, with episode-relative base odometry."""
+        """Publish only local robot state, with base travel relative to the last move's start."""
         env = self.env
         base = self.base()
         inverse = np.linalg.inv(base)
@@ -1012,16 +1096,15 @@ class RobotTools:
                 gripper_joint_positions=positions,
                 gripper_closure=float((positions[0] - g.open[0]) / (g.closed[0] - g.open[0])) if g else None,
             )
-        wheels = env.physics.wheel_coords
-        robot = env.task.robot
-        for names, coords in zip(robot.wheels, wheels, strict=True):
-            if names:
-                joints.update(
-                    {
-                        n: dict(names=[n], positions=[float(joint_q[c])])
-                        for n, c in zip(names, coords, strict=True)
-                    }
-                )
+        if not self.planar:
+            for names, coords in zip(env.task.robot.wheels, env.physics.wheel_coords, strict=True):
+                if names:
+                    joints.update(
+                        {
+                            n: dict(names=[n], positions=[float(joint_q[c])])
+                            for n, c in zip(names, coords, strict=True)
+                        }
+                    )
         torso_state = next((dict(joints[n]) for n in ("torso", "leg") if n in joints), None)
         if torso_state is not None and self.torso is not None:
             torso_state["pose"] = pose(inverse @ column_matrices([self._target_pose(self.torso)])[0])
@@ -1029,13 +1112,12 @@ class RobotTools:
             reference_frame="robot_base",
             joints=joints,
             arms=arms,
-            base=dict(
-                reference_frame="world",
-                pose=pose(base),
-                odom_pose=pose(self.origin @ base) if robot.mobile_control else None,
-            ),
             torso=torso_state,
         )
+        if self.planar:
+            state["base"] = dict(
+                reference_frame="move_start", delta=(self.motion or {}).get("base_delta", [0.0, 0.0, 0.0])
+            )
         if self.head is not None and self.head in joints:
             state["head"] = dict(
                 joints[self.head],
@@ -1132,6 +1214,18 @@ class RobotTools:
             raise InvalidToolCall("unknown goal field")
         return self._pose_goal(goal)
 
+    def _base_goal(self, raw):
+        if raw.keys() - {"target", "position_xy", "yaw"}:
+            raise InvalidToolCall("A base goal accepts only position_xy and yaw.")
+        delta = None
+        if len(raw) > 1:
+            xy = vector(raw.get("position_xy", [0, 0]), 2)
+            yaw = vector([raw.get("yaw", 0)], 1)
+            delta = np.r_[xy, yaw]
+            if np.any(np.abs(delta) > np.finfo(np.float32).max):
+                raise InvalidToolCall("Base displacement exceeds the supported range.")
+        return Goal(self.planar.name, None, False, None, base_delta=delta)
+
     def _pose_goal(self, goal, *, current_pose=None):
         target = goal.get("target")
         if not isinstance(target, str) or target not in self.targets:
@@ -1172,7 +1266,7 @@ class RobotTools:
             matrix[:3, :3] = Rotation.from_quat(q, scalar_first=True).as_matrix()
         world = base @ matrix
         if not (np.abs(world[:3, 3]) <= np.finfo(np.float32).max).all():
-            raise InvalidToolCall("position is outside the supported world-coordinate range")
+            raise InvalidToolCall("position is outside the supported range")
         return Goal(
             target,
             np.r_[world[:3, 3], Rotation.from_matrix(world[:3, :3]).as_quat()],
@@ -1183,6 +1277,18 @@ class RobotTools:
         )
 
     def _validate_goal_set(self, goals):
+        if (
+            self.planar
+            and any(g.arm == self.planar.name and g.base_delta is None for g in goals)
+            and not any(g.cartesian for g in goals)
+        ):
+            raise InvalidGoal(
+                MotionFailure(
+                    "invalid_goal",
+                    self.planar.name,
+                    "Supply position_xy or yaw, or pair an unlocked base with a pose goal.",
+                )
+            )
         if self.torso is None or len(goals) <= 1:
             return
         torso_cartesian = any(g.cartesian and (g.arm == self.torso or g.use_torso) for g in goals)
@@ -1218,7 +1324,15 @@ class RobotTools:
         seen = set()
         for raw in value:
             try:
-                goal = parse(raw)
+                if (
+                    not candidates
+                    and self.planar
+                    and isinstance(raw, dict)
+                    and raw.get("target") == self.planar.name
+                ):
+                    goal = self._base_goal(raw)
+                else:
+                    goal = parse(raw)
                 if not candidates and goal.arm in seen:
                     raise InvalidToolCall("Each target may appear only once in goals.")
                 seen.add(goal.arm)
@@ -1304,11 +1418,144 @@ class RobotTools:
         return dict(candidates=result)
 
     def plan(self, goals, *, obstacles=None):
+        if self.planar and any(g.arm == self.planar.name for g in goals):
+            return self._plan_mobile(goals, obstacles)
         plan_arm = self.plan_arm if obstacles is None else partial(self.plan_arm, obstacles=obstacles)
         plan_coupled = (
             self.plan_coupled if obstacles is None else partial(self.plan_coupled, obstacles=obstacles)
         )
         return self._plan(goals, plan_arm, plan_coupled, obstacles=obstacles)
+
+    def _plan_with_free_base(self, goals, obstacles, speed_scale):
+        cartesian, coupled = self._cartesian_targets(goals)
+        names = tuple(g.arm for g in cartesian)
+        upstream = (self.planar.name,)
+        if self.torso and self.torso not in names and any(g.use_torso for g in cartesian):
+            upstream += (self.torso,)
+        orientation = (self.head,) if self.head in names else False
+        chain = self.env.ik_chain(names, upstream=upstream, orientation_only=orientation)
+        solution = chain.solve_mobile([g.world_pose for g in cartesian], obstacles=obstacles)
+        if solution is None:
+            raise PlanningFailure(
+                MotionFailure("unreachable", self.planar.name, "No coordinated base and pose solution found.")
+            )
+        delta, joints = solution
+        target = self.hold.copy()
+        target[chain.command_coordinates[3:]] = joints
+        fixed_boxes = None if delta.any() else obstacles
+
+        # Retain the entire selected posture. Solving the arms again at the new
+        # base could choose a different elbow branch or move an already aligned arm.
+        def plan_joints(planner, poses=None, *, use_posture=False):
+            q = target[planner.command_coordinates]
+            if np.array_equal(q, self.env.joint_q[planner.coordinates]):
+                return MotionResult(joint_positions=q[None, :])
+            return planner.plan_joints(q, obstacles=fixed_boxes, speed_scale=speed_scale)
+
+        def plan_arm(goal, *, use_posture):
+            if not goal.cartesian:
+                options = {"speed_scale": speed_scale} if speed_scale != 1 else {}
+                return self.plan_arm(goal, obstacles=fixed_boxes, **options)
+            planner = self._chain(goal.arm, use_torso=goal.use_torso)
+            return self._arm_rows(goal, planner, plan_joints(planner))
+
+        rows = self._plan_once(
+            goals, cartesian, coupled, plan_arm, plan_joints, None, obstacles=fixed_boxes, use_posture=False
+        )
+        return delta, rows
+
+    def _plan_mobile(self, goals, obstacles, *, speed_scale=1.0):
+        """Solve call-start pose goals at the destination base and time all parts together."""
+        base = next(g for g in goals if g.arm == self.planar.name)
+        targets = [g for g in goals if g is not base]
+        delta = base.base_delta
+        if delta is None:
+            delta, rows = self._plan_with_free_base(targets, obstacles, speed_scale)
+        elif targets:
+            # Express the goals as if the robot were stationary. The planned tool path
+            # in the call-start frame is the product of the base path and this arm path.
+            start = self.base()
+            to_mount = start @ np.linalg.inv(start @ planar_matrices(delta)[0])
+            adjusted = []
+            for goal in targets:
+                if goal.cartesian:
+                    matrix = to_mount @ column_matrices([goal.world_pose])[0]
+                    world = np.r_[matrix[:3, 3], Rotation.from_matrix(matrix[:3, :3]).as_quat()]
+                    goal = replace(goal, world_pose=world)
+                adjusted.append(goal)
+            options = {"speed_scale": speed_scale} if speed_scale != 1 else {}
+            try:
+                rows = self.plan(adjusted, obstacles=None if delta.any() else obstacles, **options)
+            except PlanningFailure as error:
+                if error.reason.reached_pose is None:
+                    raise
+                matrix = np.linalg.inv(to_mount) @ column_matrices([error.reason.reached_pose])[0]
+                reached = (*matrix[:3, 3], *Rotation.from_matrix(matrix[:3, :3]).as_quat())
+                raise PlanningFailure(replace(error.reason, reached_pose=reached)) from error
+        else:
+            rows = self.hold[None, :].copy()
+        if delta.any():
+            path = self._base_path(delta, len(rows), speed_scale)
+            count = len(path)
+            if count != len(rows):
+                sample = np.linspace(0, len(rows) - 1, count)
+                indices = np.arange(len(rows))
+                extended = np.column_stack([np.interp(sample, indices, column) for column in rows.T])
+                extended[:, self.grip_columns] = rows[sample.astype(int)][:, self.grip_columns]
+                rows = extended
+            rows[:, self.base_slice] = path
+            for goal in targets:
+                if goal.closure is not None and goal.cartesian:
+                    grip = self.layout[self.grippers[goal.arm].name]
+                    rows[:-1, grip] = self.hold[grip]
+        if obstacles and (delta.any() or not targets):
+            self._check_base_path(rows, obstacles)
+        return rows
+
+    def _base_path(self, delta, min_steps=1, speed_scale=1.0):
+        task = self.env.task
+        try:
+            return base_path(
+                task.robot,
+                delta,
+                self.env.physics.control_dt,
+                min_steps=min_steps,
+                max_steps=task.max_sim_steps if task.max_sim_steps > 0 else MAX_PLAN_ROWS,
+                speed_scale=speed_scale,
+            )
+        except ValueError as error:
+            raise PlanningFailure(MotionFailure("plan_failed", self.planar.name, str(error))) from error
+
+    def _check_base_path(self, rows, obstacles):
+        """Check every moving link, including the chassis, against supplied world boxes."""
+        planner = self._chain(next(iter(self.arms)))
+        arms = [(planner, rows[:, self._chain_columns(planner)])]
+        updates = []
+        for name, coords in self.joints.items():
+            part = self.parts[name]
+            values = rows[:, self.layout[name]]
+            if part.kind == "gripper":
+                values = np.asarray(part.open) + values * (np.asarray(part.closed) - part.open)
+            updates.append((coords, values))
+        poses = planar_poses(rows[:, self.base_slice])
+        poses[:, :2] = poses[:, :2] @ self.base()[:2, :2].T
+        coordinates = list(self.env.binding(self.planar.name).coordinates)
+        updates.append((coordinates, self.env.joint_q[coordinates] + poses))
+        collisions = simultaneous_collisions(self.env, arms, updates, obstacles=obstacles, moving_base=True)
+        if collisions:
+            raise PlanningFailure(
+                MotionFailure(
+                    "plan_failed",
+                    self.planar.name,
+                    "The combined path collides. Try an intermediate base or arm goal.",
+                    collisions=collisions,
+                )
+            )
+
+    def _cartesian_targets(self, goals):
+        cartesian = [g for g in goals if g.cartesian]
+        coupled = len(cartesian) > 1 and any(g.arm == self.torso or g.use_torso for g in cartesian)
+        return cartesian, coupled
 
     def _plan(self, goals, plan_arm, plan_coupled=None, *, combined_check=None, obstacles=None):
         try:
@@ -1316,8 +1563,7 @@ class RobotTools:
         except InvalidGoal as error:
             raise PlanningFailure(error.reason) from error
         plan_coupled = self.plan_coupled if plan_coupled is None else plan_coupled
-        cartesian = [g for g in goals if g.cartesian]
-        coupled = len(cartesian) > 1 and any(g.arm == self.torso or g.use_torso for g in cartesian)
+        cartesian, coupled = self._cartesian_targets(goals)
         has_posture = (
             self._coupled_chain([g.arm for g in cartesian]).has_posture
             if coupled
@@ -1490,30 +1736,60 @@ class RobotTools:
             raise InvalidToolCall(f"expected nonempty rows of {len(self.hold)} finite numbers")
         if np.any(a < self.lower) or np.any(a > self.upper):
             raise InvalidToolCall("target outside robot limits")
+        if self.planar:
+            distance = np.abs(a[:, self.base_slice].astype(float)).sum(axis=0)
+            travel = np.asarray(self.env.task.robot.max_vel) * self.env.physics.control_dt
+            if np.any(distance > travel * max(MAX_PLAN_ROWS, len(a))):
+                raise InvalidToolCall(
+                    "Base displacement is too large for one motion. Split it into shorter moves."
+                )
         start = self.hold if start is None else start
         if np.any(np.abs(np.diff(np.vstack([start, a])[:, self.joint_columns], axis=0)) > 1.0):
             raise InvalidToolCall("joint target changes by more than 1.0 in one row")
         return a
 
     def execute(self, actions, *, settle=True):
+        motion = None
+        if self.planar and actions[:, self.base_slice].any():
+            deltas = actions[:, self.base_slice]
+            if settle and len(deltas) == 1:
+                deltas = self._base_path(deltas[0])
+            motion = PlanarMotion(self.env, deltas)
         delays = (
             self.delay_rng.integers(self.delay["min_steps"], self.delay["max_steps"] + 1, size=len(actions))
             if self.delay_rng is not None
             else repeat(0, len(actions))
         )
-        for row, lag in zip(actions, delays, strict=True):
+        for index, (row, lag) in enumerate(zip(actions, delays, strict=True)):
             native = row.astype(float, copy=True)
             native[self.grip_columns] = 1 - native[self.grip_columns]
+            if motion is not None:
+                native[self.base_slice] = motion.command(index)
             self.obs, self.reason, applied = self.advance(self.obs, Command(self.command, native), lag)
             if applied:
                 self.hold = row.copy()
+                if self.planar:
+                    self.hold[self.base_slice] = 0
             if self.reason:
                 break
-        if settle and self.settle_moves and not self.reason:
-            self.settle()
+        if motion is not None and not self.reason:
+            for index in range(len(actions), len(motion.poses)):
+                if not self.drive(motion.command(index)):
+                    break
+        if settle and (self.settle_moves or motion is not None) and not self.reason:
+            self.settle(motion)
+        return motion
 
-    def settle(self):
-        """Hold the last targets until position-controlled joints settle, up to SETTLE_LIMIT_S."""
+    def drive(self, velocity):
+        """Apply one native base-controller output while keeping all upper-body targets."""
+        native = self.hold.copy()
+        native[self.grip_columns] = 1 - native[self.grip_columns]
+        native[self.base_slice] = velocity
+        self.obs, self.reason, _ = self.advance(self.obs, Command(self.command, native), 0)
+        return self.reason is None
+
+    def settle(self, motion=None):
+        """Finish a rate-limited base move and allow up to SETTLE_LIMIT_S for settling."""
         physics = self.env.physics
         joints, fingers = [], []
         for name in self.joints:
@@ -1521,18 +1797,32 @@ class RobotTools:
             (fingers if self.parts[name].kind == "gripper" else joints).extend(dofs)
         native = self.hold.astype(float, copy=True)
         native[self.grip_columns] = 1 - native[self.grip_columns]
-        command = Command(self.command, native)
-        for _ in range(int(np.ceil(SETTLE_LIMIT_S / physics.control_dt))):
+        duration = SETTLE_LIMIT_S
+        if motion is not None and not motion.timed:
+            duration += motion.trajectory.duration
+        for _ in range(ceil(duration / physics.control_dt)):
             speed = np.abs(physics.state_0.joint_qd.numpy())
+            if motion is not None:
+                native[self.base_slice] = motion.command(-1)
             if (
                 not (physics.whole_body is not None and physics.whole_body.moving)
                 and speed[joints].max(initial=0) < SETTLED_JOINT_SPEED
                 and speed[fingers].max(initial=0) < SETTLED_FINGER_SPEED
+                and (
+                    not self.planar
+                    or (
+                        not native[self.base_slice].any()
+                        and not physics.base_command.any()
+                        and speed[list(physics.base_binding.dofs)].max() < SETTLED_FINGER_SPEED
+                    )
+                )
             ):
                 return
-            self.obs, self.reason, _ = self.advance(self.obs, command, 0)
+            self.obs, self.reason, _ = self.advance(self.obs, Command(self.command, native), 0)
             if self.reason:
                 return
+        if motion is not None and physics.base_command.any():
+            self.drive(0)
 
     def tool_points(self, target, positions, *, use_torso=False):
         """robot_base tool transforms and fingertip points for rows of one chain's joint positions."""
@@ -1546,13 +1836,18 @@ class RobotTools:
         return frames, tips
 
     def path(self, rows, goals):
-        """Tool origin and fingertip positions per row for each planned target."""
+        """Tool and fingertip paths in the call-start frame, including motion of their base."""
         torso_sl = self.layout[self.torso] if self.torso is not None else None
         torso_moves = torso_sl is not None and (
             any(g.arm == self.torso or g.use_torso for g in goals)
             or bool(np.any(rows[:, torso_sl] != self.hold[torso_sl]))
         )
         path = {}
+        travel = None
+        if self.planar and any(goal.arm == self.planar.name for goal in goals):
+            poses = planar_poses(rows[:, self.base_slice])
+            travel = planar_matrices(poses)
+            path[self.planar.name] = dict(deltas=rows[:, self.base_slice].tolist())
         for goal in goals:
             if goal.arm in path:
                 continue
@@ -1561,6 +1856,10 @@ class RobotTools:
             frames, tips = self.tool_points(
                 goal.arm, rows[:, self._chain_columns(planner)], use_torso=use_torso
             )
+            if travel is not None:
+                frames = travel @ frames
+                if tips is not None:
+                    tips = np.einsum("nij,nj->ni", travel[:, :3, :3], tips) + travel[:, :3, 3]
             path[goal.arm] = dict(tool_positions=np.round(frames[:, :3, 3], 4).tolist())
             if tips is not None:
                 path[goal.arm]["fingertip_positions"] = np.round(tips, 4).tolist()
@@ -1628,7 +1927,7 @@ class RobotTools:
         return self._move(goals, actions, self.plan)
 
     def navigate(self, target):
-        """Use the trusted route planner to move to a world base pose."""
+        """Route a call-relative displacement through the optional trusted navigator."""
         from sim.world.scene_graph import (  # noqa: PLC0415 (b) Load the planner only on use.
             NavigationError,
             execute_navigation,
@@ -1640,35 +1939,30 @@ class RobotTools:
             navigation_limits(self.env)
         except NavigationError as error:
             raise InvalidToolCall(str(error)) from error
-        base = self.layout[self.env.task.robot.planar_base.name]
-        if self.hold[base].any():
-            raise InvalidToolCall("Command zero base velocity before navigating.")
+        origin = self.base()
+        destination = origin @ planar_matrices(target)[0]
+        target = planar_pose(destination)
 
         self.admit(charged=True)
         if self.warmup is not None:
             self.timed("planning_s", self.warmup.result)
         start = self.env.physics.frame
 
-        def advance_velocity(velocity):
-            row = self.hold.copy()
-            row[base] = velocity
-            self.execute(row[None], settle=False)
-            return self.reason is None
-
         reached = False
         for _ in range(ceil(SETTLE_SECONDS / self.env.physics.control_dt)):
-            if not advance_velocity(0):
+            if not self.drive(0):
                 break
         if self.reason is None:
             plan = self.timed("planning_s", plan_navigation, self.env, target)
             reached = self.timed(
-                "execution_s", execute_navigation, self.env, plan.trajectory, advance_velocity
+                "execution_s", execute_navigation, self.env, plan.trajectory, self.drive
             ).reached
 
         frame = self._finish_motion(start)
         self.motion = dict(
             frames_executed=frame - start,
             targets=[],
+            base_delta=planar_pose(np.linalg.inv(origin) @ self.base()).tolist(),
             status="stopped" if self.reason else ("executed" if reached else "failed"),
             failure_category="task_failure" if self.reason == "failure" else None,
         )
@@ -1681,34 +1975,53 @@ class RobotTools:
         if self.reason == "success" and self.on_success is not None:
             self.obs, self.reason = self.on_success(self.obs)
         frame = self.env.physics.frame
-        if frame != start:
+        if frame != start and self.cameras is not None:
             self.obs = self.cameras.render(self.obs)
         return frame
 
     def _move(self, goals, actions, plan):
         self.admit(charged=True)
         start = self.env.physics.frame
+        origin = self.base()
         targets = []
         error = None
         failure = None
         reason = None
+        motion = None
         try:
             if goals:
                 actions = self.timed("planning_s", plan, goals)
-            self.timed("execution_s", self.execute, actions)
+            motion = self.timed("execution_s", self.execute, actions)
         except PlanningFailure as exc:
             error = str(exc)
             failure = "planning_failed"
             reason = self.failure(exc.reason)
         frame = self._finish_motion(start)
+        inverse = np.linalg.inv(origin)
+        if self.planar:
+            delta = motion.displacement() if motion is not None else planar_pose(inverse @ self.base())
         for goal in goals:
+            if self.planar and goal.arm == self.planar.name:
+                result = dict(target=goal.arm, reached_delta=delta.tolist())
+                target = goal.base_delta
+                if target is None and actions is not None:
+                    target = planar_poses(actions[:, self.base_slice])[-1]
+                    result["following"] = True
+                if target is not None:
+                    diff = delta - target
+                    result.update(
+                        position_error_m=float(np.linalg.norm(diff[:2])),
+                        orientation_error_rad=float(abs(diff[2])),
+                    )
+                targets.append(result)
+                continue
             actual = self._target_pose(goal.arm)
             pos = 0.0 if goal.arm == self.head else float(np.linalg.norm(actual[:3] - goal.world_pose[:3]))
             angle = quat_angle(actual[3:], goal.world_pose[3:])
             targets.append(
                 dict(
                     target=goal.arm,
-                    reached_pose=pose(np.linalg.inv(self.base()) @ column_matrices([actual])[0]),
+                    reached_pose=pose(inverse @ column_matrices([actual])[0]),
                     position_error_m=pos,
                     orientation_error_rad=angle,
                 )
@@ -1719,6 +2032,8 @@ class RobotTools:
             status="failed" if failure else ("stopped" if self.reason else "executed"),
             failure_category=failure or ("task_failure" if self.reason == "failure" else None),
         )
+        if self.planar:
+            self.motion["base_delta"] = delta.tolist()
         if self.inference_steps_used >= self.max_inference_steps and not self.reason:
             self.reason = "max_inference_steps"
         result = dict(observation=self.observation())
@@ -1766,7 +2081,7 @@ class RobotTools:
             raise InvalidToolCall("move requires exactly one of goals or actions")
         if name == "navigate":
             if arguments.keys() != {"target"}:
-                raise InvalidToolCall("navigate requires a world target [x, y, yaw].")
+                raise InvalidToolCall("navigate requires a relative [dx, dy, dyaw].")
             return self.navigate(vector(arguments["target"], 3))
         if name == "done":
             if arguments:
@@ -1933,7 +2248,7 @@ class RobotToolsPrivileged(RobotTools):
     def specs(self):
         tools = {tool.name: tool for tool in super().specs()}
         goals = tools["plan"].inputSchema["properties"]["goals"]
-        goal = goals["items"]
+        goal = goals["items"]["anyOf"][0] if self.planar else goals["items"]
         actions = tools["move"].inputSchema["properties"]["actions"]
         num = {"type": "number"}
         free = FREE_QUERY_DESCRIPTION
@@ -1960,8 +2275,10 @@ class RobotToolsPrivileged(RobotTools):
         priv_goal["anyOf"] = [
             {"required": [key]} for key in priv_goal["properties"] if key not in ("target", "use_torso")
         ]
+        if self.planar:
+            priv_goal = {"anyOf": [priv_goal, goals["items"]["anyOf"][1]]}
         priv_goals = dict(
-            array(priv_goal, 1, len(self.targets)),
+            array(priv_goal, 1, goals["maxItems"]),
             description=goals["description"]
             + " In privileged mode, a goal may specify joint_positions instead of pose.",
         )
@@ -2076,6 +2393,8 @@ class RobotToolsPrivileged(RobotTools):
         return list(tools.values())
 
     def plan(self, goals, *, obstacles=None, speed_scale=1.0):
+        if self.planar and any(g.arm == self.planar.name for g in goals):
+            return self._plan_mobile(goals, obstacles, speed_scale=speed_scale)
         return self._plan(
             goals,
             partial(self.plan_arm, obstacles=obstacles, speed_scale=speed_scale),
@@ -2194,6 +2513,9 @@ class RobotToolsPrivileged(RobotTools):
             gripper = self.grippers.get(name)
             closure = float(target[self.layout[gripper.name]][0]) if gripper is not None else None
             goals.append(Goal(name, self._target_pose(name).copy(), False, closure, target[sl].copy()))
+        if self.planar and target[self.base_slice].any():
+            dx, dy, yaw = target[self.base_slice]
+            goals.append(self._base_goal(dict(target=self.planar.name, position_xy=[dx, dy], yaw=yaw)))
         return goals
 
     def scene_state(self, names=None):
@@ -3661,7 +3983,7 @@ def model_source(path):
     )
 
 
-def arm_urdf(env, part):
+def arm_urdf(env, part, world_to_base):
     robot = env.task.robot
     chain = env.ik_chain(part.name)
     root = chain.root_pose()
@@ -3670,7 +3992,7 @@ def arm_urdf(env, part):
         urdf=chain.urdf.read_text(),
         base_link="root",
         tool_link="tool",
-        root_pose_w=[*root.p, *root.q],
+        root_pose=pose(world_to_base @ column_matrices([[*root.p, *root.q]])[0]),
         eef_link=part.eef,
         joint_names=part.joints,
         urdf_joint_names=chain.names,
@@ -3689,7 +4011,6 @@ def robot_info(env):
         cameras[cam.name] = dict(
             resolution=list(cam.resolution),
             intrinsics=cam.intrinsics().tolist(),
-            camera_to_world=camera_to_world.tolist(),
             camera_to_robot_base=(world_to_base @ camera_to_world).tolist(),
         )
     return dict(
@@ -3698,7 +4019,8 @@ def robot_info(env):
         urdf=source.read_text(encoding="utf-8")
         if source is not None and source.suffix.lower() == ".urdf"
         else None,
-        arms={part.name: arm_urdf(env, part) for part in robot.parts if part.kind == "arm"},
+        reference_frame="robot_base",
+        arms={part.name: arm_urdf(env, part, world_to_base) for part in robot.arms},
         cameras=cameras,
     )
 

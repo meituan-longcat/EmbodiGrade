@@ -9,7 +9,7 @@ The Newton benchmark contains 110 tasks. Each task includes the instruction, con
 
 ## Download and install
 
-Use the [task suites on Hugging Face](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade/tree/main/bench/suites) that match your evaluator revision. Task discovery executes each task’s `tests/rubrics.py`. Only install a trusted package.
+Use the [task suites on Hugging Face](https://huggingface.co/datasets/meituan-longcat/EmbodiGrade/tree/main/bench/suites) that match your evaluator revision. Task discovery executes each task’s `tests/rubrics.py` and any object behavior scripts packaged with the scene. Only install trusted packages.
 
 Run the following commands in Bash from a fresh `master` checkout with the Hugging Face CLI installed. If access requires authentication, run `hf auth login` first. Download outside the checkout to preserve this guide. If you already have the package, set `HF_ROOT` to the directory containing `bench/` and skip the download.
 
@@ -67,7 +67,7 @@ After installing the Newton environment as described in the repository README, r
 
 Expect 60 and 50 tasks respectively. Use the zero-based `task_item_index` values with `--task-items`. These commands check discovery without starting an episode or contacting a model.
 
-The evaluator checks embedded behavior scripts against `bench/core/behavior.sha256` in the code checkout. If a hash fails, check the code and task release versions and obtain a matching copy. Keep the reviewed allowlist intact. To reproduce a run, record both revisions and preserve the complete task package.
+To reproduce a run, record the code and dataset revisions and preserve the complete task package.
 
 ## License and attribution
 

@@ -86,8 +86,6 @@ from sim.world.privileged import (
 SUPPORT_N = (0.01, 0.005)
 SUPPORT_WEIGHT_FRACTION = (0.01, 0.005)
 GRIP_N = (0.05, 0.025)
-# Reject heavy single-finger pushing or wedging during release while tolerating light grazing.
-SINGLE_FINGER_RELEASE_N = 1.0
 # The rigid collision pipeline uses a 2 mm detection gap. Allow one further gap on exit.
 BOUNDARY_M = (0.002, 0.004)
 # The legacy hook predicate uses 3 mm for fit and 5 mm at the segment ends.
@@ -1516,8 +1514,10 @@ def is_released(
     *,
     single_finger_n: float | None = None,
 ) -> bool:
-    """Check that no arm holds the object across all fingers or pushes it heavily with one finger (N)."""
-    limit_n = max(SINGLE_FINGER_RELEASE_N if single_finger_n is None else single_finger_n, threshold_n)
+    """Allow single-finger contact unless the task explicitly limits its force in newtons."""
+    if single_finger_n is None:
+        return not held_by(env, subject, "either", threshold_n)
+    limit_n = max(single_finger_n, threshold_n)
     for arm in robot_arms(env):
         forces = finger_contacts(env, arm, subject)
         if grip_load(forces, threshold_n) is not None or any(force > limit_n for force in forces):

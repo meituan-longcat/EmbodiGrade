@@ -241,6 +241,7 @@ def import_asset(builder, name, stage, visuals=False, **kwargs):
     try:
         if visuals:
             normalize_preview_meshes(stage)
+            normalize_mesh_normals(stage)
             preview_clear_glass(stage)
             builder.separated_collision_visuals = separate_collision_visuals(stage)
         imported = builder.add_usd(
@@ -716,6 +717,34 @@ def normalize_preview_meshes(stage):
     )
     for path in placeholders:
         editable_prim(stage, path).SetTypeName("Xform")
+
+
+def normalize_mesh_normals(stage):
+    """Resolve static vertex normals against the topology of the composed visual mesh."""
+    repairs = []
+    for prim in Usd.PrimRange(stage.GetDefaultPrim(), Usd.TraverseInstanceProxies()):
+        if not prim.IsA(UsdGeom.Mesh):
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        attr = mesh.GetNormalsAttr()
+        if not attr.HasAuthoredValue() or mesh.GetNormalsInterpolation() != UsdGeom.Tokens.vertex:
+            continue
+        if attr.ValueMightBeTimeVarying() or mesh.GetPointsAttr().ValueMightBeTimeVarying():
+            continue
+        normals = attr.Get()
+        points = mesh.GetPointsAttr().Get()
+        if not normals or not points or len(normals) == len(points):
+            continue
+        corners = mesh.GetFaceVertexIndicesAttr().Get()
+        repairs.append((prim.GetPath(), bool(corners) and len(normals) == len(corners)))
+    for path, per_corner in repairs:
+        mesh = UsdGeom.Mesh(editable_prim(stage, path))
+        if per_corner:
+            mesh.SetNormalsInterpolation(UsdGeom.Tokens.faceVarying)
+        else:
+            # A topology override can inherit stale normals. Let USD consumers generate
+            # them from the composed faces and subdivision scheme.
+            mesh.GetNormalsAttr().Block()
 
 
 def preview_clear_glass(stage):

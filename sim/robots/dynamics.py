@@ -115,9 +115,11 @@ class WholeBodyController:
         self.reference.per_dof_control_interface = [
             ControlInterface.Velocity if base else ControlInterface.Position for base in self.base
         ]
-        self.reference.per_dof_synchronization = [
+        # Ruckig exposes mutable enum views. Retain the configured values outside the input.
+        self._synchronization = tuple(
             Synchronization.No if base else Synchronization.Phase for base in self.base
-        ]
+        )
+        self.reference.per_dof_synchronization = self._synchronization
         velocity = model.joint_velocity_limit.numpy()[self.dofs]
         if config is None:
             # Pass timed joint_pd samples through. Replan discontinuities from the measured state.
@@ -204,12 +206,7 @@ class WholeBodyController:
     def restore_snapshot(self, state):
         """Reconstruct Ruckig's native trajectory cache from its original input."""
         self.restart()
-        self.output = OutputParameter(len(self.dofs))
-        if state.trajectory_steps:
-            self._set_reference_values(state.trajectory_start)
-            for _ in range(state.trajectory_steps):
-                self._update()
-                self.output.pass_to_input(self.reference)
+        self._restore_trajectory(state.trajectory_start, state.trajectory_steps)
         self._set_reference_values(state.reference)
         self.initialized, self.moving = state.initialized, state.moving
         self.inertia[:] = state.inertia
@@ -252,16 +249,21 @@ class WholeBodyController:
                 self.moving = True
         if not self.moving:
             return
-        result = self._update()
-        if result not in (Result.Working, Result.Finished):
-            raise RuntimeError(f"Whole-body trajectory generation failed: {result}")
-        if self.output.new_calculation:
-            self._trajectory_start = self._reference_values()
-            self._trajectory_steps = 0
+        try:
+            result = self._update()
+        except RuckigError as error:
+            if not self._trajectory_steps or not self.base.any():
+                raise
+            result = self._retarget_base(error)
+        else:
+            if self.output.new_calculation:
+                self._trajectory_start = self._reference_values()
+                self._trajectory_steps = 0
+            self.output.pass_to_input(self.reference)
         self._trajectory_steps += 1
-        position = np.asarray(self.output.new_position)
-        velocity = np.asarray(self.output.new_velocity)
-        acceleration = np.asarray(self.output.new_acceleration)
+        position = np.asarray(self.reference.current_position)
+        velocity = np.asarray(self.reference.current_velocity)
+        acceleration = np.asarray(self.reference.current_acceleration)
         feedforward = self.inertia @ acceleration + self.passive_damping * velocity
         # Encode the reference and feedforward in each native effort-limited actuator.
         joints = ~self.base & self.reference.enabled
@@ -271,7 +273,6 @@ class WholeBodyController:
         velocity_target[self.dofs[self.base]] = (
             velocity[self.base] + feedforward[self.base] / self.kd[self.base]
         )
-        self.output.pass_to_input(self.reference)
         self.moving = result == Result.Working
 
     def update_inertia(self, state):
@@ -289,6 +290,49 @@ class WholeBodyController:
             current[axes] = values[axes]
             setattr(self.reference, name, current)
 
+    def _restore_trajectory(self, start, steps):
+        self.output = OutputParameter(len(self.dofs))
+        if steps:
+            self._set_reference_values(start)
+            for _ in range(steps):
+                self._update()
+                self.output.pass_to_input(self.reference)
+
+    def _retarget_base(self, error):
+        """Keep the exact arm trajectory when an independent base update cannot replan it.
+
+        A velocity change invalidates Ruckig's full cache, even with Synchronization.No.
+        Its position solver can then reject a feasible braking state. Rebuild the cached
+        trajectory because a failed update can partially overwrite the native profiles.
+        """
+        requested = self._reference_values()
+        try:
+            self.generator.reset()
+            self._restore_trajectory(self._trajectory_start, self._trajectory_steps)
+            cached = np.asarray(self._reference_values())
+            changed = np.any(cached != np.asarray(requested), axis=0)
+            if not changed.any() or changed[~self.base].any():
+                raise error
+            arm_result = self._update()
+        finally:
+            self._set_reference_values(requested)
+        enabled = self.reference.enabled
+        base_output = OutputParameter(len(self.dofs))
+        try:
+            self.reference.enabled = self.base & enabled
+            generator = Ruckig(len(self.dofs), self.generator.delta_time)
+            base_result = generator.update(self.reference, base_output)
+            if base_result not in (Result.Working, Result.Finished):
+                raise RuntimeError(f"Base trajectory generation failed: {base_result}")
+        finally:
+            self.reference.enabled = enabled
+        for name in ("position", "velocity", "acceleration"):
+            axes = np.where(
+                self.base, getattr(base_output, "new_" + name), getattr(self.output, "new_" + name)
+            )
+            setattr(self.reference, "current_" + name, axes)
+        return arm_result if base_result == Result.Finished else base_result
+
     def _update(self):
         """Advance Ruckig, relaxing joint synchronization for an update that phase sync cannot solve.
 
@@ -297,18 +341,19 @@ class WholeBodyController:
         so replaying the same inputs takes the same path.
         """
         try:
-            return self.generator.update(self.reference, self.output)
+            result = self.generator.update(self.reference, self.output)
         except RuckigError:
-            strict = self.reference.per_dof_synchronization
             self.reference.per_dof_synchronization = [
                 Synchronization.No if base else Synchronization.TimeIfNecessary for base in self.base
             ]
             try:
                 result = self.generator.update(self.reference, self.output)
             finally:
-                self.reference.per_dof_synchronization = strict
+                self.reference.per_dof_synchronization = self._synchronization
             self.relaxed_updates += 1
-            return result
+        if result not in (Result.Working, Result.Finished):
+            raise RuntimeError(f"Whole-body trajectory generation failed: {result}")
+        return result
 
     def _reference_values(self):
         return tuple(tuple(getattr(self.reference, name)) for name in _REFERENCE_FIELDS)

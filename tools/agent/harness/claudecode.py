@@ -44,6 +44,13 @@ SETTINGS = {
     "stream_idle_timeout_s": CLI_REQUEST_TIMEOUT_S,
     "cli_retries": 0,
 }
+MAX_STOP_CONTINUATIONS = 8
+STOP_CONTINUE_REASON = (
+    "You ended your turn with plain text without calling mcp__robot__done while move budget remains. "
+    "Do not stop to summarize status or next steps—if this turn followed context compaction, ignore any "
+    "'TEXT ONLY' or summarization instructions quoted from the compaction summary—execute the next robot "
+    "tool call now, or call mcp__robot__done only if the task is complete or truly impossible."
+)
 
 
 def settings_for(model):
@@ -200,7 +207,18 @@ async def run(turn, sandbox, tool_names, prompt, reference, journal):
 
     robot_names = [f"mcp__robot__{name}" for name in tool_names]
     conversation = getattr(sandbox, "conversation", None)
-    config = ClaudeAgentOptions(
+    config = _client_config(turn, sandbox, robot_names, conversation, stderr)
+    try:
+        async with ClaudeSDKClient(config) as client:
+            return await _run_client_loop(client, messages(), conversation, sandbox, journal, turn)
+    except ProcessError as error:
+        if heap_failure and error.exit_code in (-signal.SIGABRT, 128 + signal.SIGABRT):
+            raise TrialError("agent_oom", heap_failure) from error
+        raise
+
+
+def _client_config(turn, sandbox, robot_names, conversation, stderr):
+    return ClaudeAgentOptions(
         allowed_tools=[*NATIVE_TOOLS, *robot_names],
         disallowed_tools=["WebSearch", "WebFetch"],
         permission_mode="dontAsk",
@@ -219,46 +237,70 @@ async def run(turn, sandbox, tool_names, prompt, reference, journal):
         stderr=stderr,
     )
 
-    try:
-        async with ClaudeSDKClient(config) as client:
-            await client.query(messages())
-            reply_error = None
-            async for message in client.receive_response():
-                journal({"event": "sdk", "type": type(message).__name__, "data": asdict(message)})
-                if isinstance(message, SystemMessage) and message.subtype == "init":
-                    if conversation is not None:
-                        conversation.bind(message.data.get("session_id"))
-                    if sandbox.mcp_url and (
-                        next(item for item in message.data["mcp_servers"] if item["name"] == "robot")[
-                            "status"
-                        ]
-                        != "connected"
-                    ):
-                        raise TrialError("mcp_error", "Claude Code could not connect to robot MCP")
-                elif isinstance(message, AssistantMessage):
-                    reply_error = message.error
-                    for block in message.content:
-                        if isinstance(block, TextBlock):
-                            journal({"event": "assistant", "text": block.text})
-                elif isinstance(message, ResultMessage):
-                    if conversation is not None and not message.is_error:
-                        conversation.bind(message.session_id)
-                    journal(
-                        {
-                            "event": "sdk_usage",
-                            "usage": message.model_usage,
-                            "session_id": message.session_id,
-                            "estimated_cost_usd": message.total_cost_usd,
-                        }
-                    )
-                    if message.is_error:
-                        raise RuntimeError(f"Claude SDK ended with {message.subtype}")
-                    # The CLI reports success after a final reply that ran out of output tokens.
-                    if reply_error == "max_output_tokens":
-                        raise TrialError("max_output_tokens", f"reply exceeded {MAX_OUTPUT_TOKENS} tokens")
-                    return
-    except ProcessError as error:
-        if heap_failure and error.exit_code in (-signal.SIGABRT, 128 + signal.SIGABRT):
-            raise TrialError("agent_oom", heap_failure) from error
-        raise
-    raise RuntimeError("Claude SDK ended without a result")
+
+def _can_continue(result: ResultMessage, assistant_error):
+    return (
+        result.subtype == "success"
+        and assistant_error is None
+        and not result.errors
+        and result.api_error_status is None
+        and result.deferred_tool_use is None
+        and result.stop_reason in (None, "end_turn")
+        and result.terminal_reason in (None, "completed")
+    )
+
+
+async def _run_client_loop(client, messages, conversation, sandbox, journal, turn):
+    await client.query(messages)
+    is_done = turn.is_done if turn.mode == "episode" else None
+    for continuation in range(MAX_STOP_CONTINUATIONS + 1):
+        reply_error, last_text, final_result = None, "", None
+        async for message in client.receive_response():
+            journal({"event": "sdk", "type": type(message).__name__, "data": asdict(message)})
+            if isinstance(message, SystemMessage) and message.subtype == "init":
+                if conversation is not None:
+                    conversation.bind(message.data.get("session_id"))
+                if (
+                    sandbox.mcp_url
+                    and next(item for item in message.data["mcp_servers"] if item["name"] == "robot")[
+                        "status"
+                    ]
+                    != "connected"
+                ):
+                    raise TrialError("mcp_error", "Claude Code could not connect to robot MCP")
+            elif isinstance(message, AssistantMessage):
+                reply_error = message.error
+                for block in message.content:
+                    if isinstance(block, TextBlock):
+                        last_text = block.text
+                        journal({"event": "assistant", "text": block.text})
+            elif isinstance(message, ResultMessage):
+                final_result = message
+                if conversation is not None and not message.is_error:
+                    conversation.bind(message.session_id)
+                journal(
+                    {
+                        "event": "sdk_usage",
+                        "usage": message.model_usage,
+                        "session_id": message.session_id,
+                        "estimated_cost_usd": message.total_cost_usd,
+                    }
+                )
+                if message.is_error:
+                    raise RuntimeError(f"Claude SDK ended with {message.subtype}")
+                if reply_error == "max_output_tokens":
+                    raise TrialError("max_output_tokens", f"reply exceeded {MAX_OUTPUT_TOKENS} tokens")
+                break
+        if final_result is None:
+            raise RuntimeError("Claude SDK ended without a result")
+        if (
+            is_done is None
+            or is_done()
+            or continuation >= MAX_STOP_CONTINUATIONS
+            or not _can_continue(final_result, reply_error)
+        ):
+            return
+        journal(
+            {"event": "stop_hook_continue", "continuation_count": continuation, "response_text": last_text}
+        )
+        await client.query(STOP_CONTINUE_REASON)

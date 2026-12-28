@@ -1,7 +1,5 @@
 """Evaluate and export task graphs and hold the state of each scoring episode.
 
-The rules are specified in docs/evaluation/scoring.md; this docstring maps them onto the code.
-
 Declaring a task
     Each task is one frozen ``Scoring`` subclass, registered with ``@register`` under the
     configuration's ``success.func`` and built from the immutable ``success.params``. Its class
@@ -30,7 +28,7 @@ Kinds of goal and step nodes
     of matched slots over the required count.
 
 Units and events
-    ``Graph.units`` expands one condition into one node per unit, with id ``"<name>/<unit>"``; the
+    ``Graph.units`` expands a goal, step or norm into one node per unit, with id ``"<name>/<unit>"``; the
     method receives the unit as its last argument. Unit conditions cannot also be quantified,
     alternative or event-driven.
     ``Graph.events`` binds a goal or step to a detector method that runs at physics substeps and
@@ -53,15 +51,17 @@ Effective achievement (``GraphScore.update``)
 
 Score and success
     The episode score is the equally weighted mean credit of all goal and step nodes; norms and
-    diagnostics are excluded. Success requires every goal to be achieved now, every step to have
-    been achieved, and no norm violation. During the episode, all goals must also hold together for
+    diagnostics are excluded. Graph.goal_norms can require a clean execution for specific goals.
+    Violations invalidate their credit without erasing the physical history used by other nodes.
+    Success requires every current goal, every step in the history and no norm violations.
+    During the episode, all goals must also hold together for
     ``required_stable_steps`` control steps; ``goals_settled`` then ends the episode early. The final
     record, ``result(final=True)``, is taken after the robot holds its command for
     ``SETTLE_SECONDS`` and judges success without that stability count.
 
 Export
-    ``task_graph`` and ``task_graph_from_config`` export the static graph read by the dashboard and
-    Studio. ``GraphScore.result`` produces the per-step ``task_result`` record.
+    ``task_graph`` and ``task_graph_from_config`` export the static graph consumed by the evaluator.
+    ``GraphScore.result`` produces the per-step ``task_result`` record.
 """
 
 from __future__ import annotations
@@ -261,6 +261,8 @@ class Graph:
     regions: Mapping[str, RubricRegions | Callable[[Params], RubricRegions]] = field(default_factory=dict)
     # Opt in to rigid pose history only for conditions that use the placement measurements.
     placement_window: bool = False
+    # Only linked norms invalidate goal credit. All norms still gate episode success.
+    goal_norms: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 class ClothMotion:
@@ -338,6 +340,7 @@ class Node:
     event: bool = False
     unit: str | None = None
     regions: RubricRegions = ()
+    norms: tuple[str, ...] = ()
 
     def json(self, task, requires):
         keys = _method_parameter_keys(self.method.__func__)
@@ -357,6 +360,7 @@ class Node:
             "params": _parameter_json(values),
             "subjects": list(_scene_subjects(task, values)),
             "requires": [{"id": edge.source, "type": edge.type} for edge in requires],
+            **({"norms": list(self.norms)} if self.norms else {}),
             **({"regions": [region.json() for region in self.regions]} if self.regions else {}),
         }
 
@@ -402,6 +406,7 @@ class _NodeState:
     holds: bool = False
     eligible: bool = False
     credit: float = 0.0
+    credit_before_norms: float | None = None
     amount: float = 0.0
     bound_objects: tuple[str, ...] = ()
     event_eligible: bool = False
@@ -544,7 +549,8 @@ class GraphScore:
         return tuple(name for name, detect in self._graph.events if self._score_call(env, detect))
 
     def _check_norm(self, env, norm, substep):
-        if not self._score_call(env, norm.method):
+        args = () if norm.unit is None else (norm.unit,)
+        if not self._score_call(env, norm.method, *args):
             self._violations[norm.id] = (self.step + 1, substep)
 
     def _physics_substep(self, env, substep):
@@ -624,6 +630,11 @@ class GraphScore:
             state.amount = reading.amount if reading.amount is not None else reading.credit
             state.bound_objects = reading.bound_objects
             state.credit = max(state.credit, credit) if node.layer == "step" else credit
+            if node.norms and any(self._violations[name][0] is not None for name in node.norms):
+                # Preserve physical achievement for History and the unmodified credit for review.
+                state.credit_before_norms = state.credit
+                state.credit = 0.0
+                state.passed = False
 
         goals_hold = all(
             state.passed for name, state in self._states.items() if self._nodes[name].layer == "goal"
@@ -661,6 +672,11 @@ class GraphScore:
                 {
                     "name": node.id,
                     "credit": state.credit,
+                    **(
+                        {"credit_before_norms": state.credit_before_norms}
+                        if state.credit_before_norms is not None
+                        else {}
+                    ),
                     "weight": 1.0,
                     "required": True,
                     "passed": state.passed,
@@ -701,6 +717,8 @@ class GraphScore:
                 streak=state.streak,
                 confirmation_steps=self._nodes[node["id"]].confirmation_steps,
             )
+            if "norms" in node:
+                check["norms"] = node["norms"]
         for check, node in zip(result["norms"], graph["norms"], strict=True):
             check.update(params=node["params"], description=node["description"])
         return dict(
@@ -781,7 +799,7 @@ def task_graph(task: Task, scoring: Scoring | None = None) -> dict:
 
 
 def task_graph_from_config(config_path, task_id: str) -> dict:
-    """Load a task by case ID for Studio, then serialize the graph."""
+    """Load a task by case ID, then serialize its evaluation graph."""
     return task_graph(Task.load(config_path, task_id))
 
 
@@ -829,7 +847,7 @@ def _bind_graph(task, scoring):
     conditions = (*names, *graph.norms, *graph.diagnostic_names)
     units = {}
     for name, members in graph.units.items():
-        if name not in names:
+        if name not in names and name not in graph.norms:
             raise ValueError(f"Unknown conditions in {type(scoring).__name__}: {[name]}")
         if name in graph.quantities or name in graph.alternatives or name in graph.events:
             raise ValueError(
@@ -842,28 +860,43 @@ def _bind_graph(task, scoring):
         if not members or len({unit for unit, _ in members}) != len(members):
             raise ValueError(f"Invalid units for {type(scoring).__name__}.{name}: {members!r}")
         units[name] = members
+
     # Node ids per declared condition: "<name>/<unit>" for unit conditions, the name otherwise.
-    ids = {
-        name: tuple(f"{name}/{unit}" for unit, _ in units[name]) if name in units else (name,)
-        for name in names
-    }
+    def node_ids(name):
+        return tuple(f"{name}/{unit}" for unit, _ in units[name]) if name in units else (name,)
+
+    ids = {name: node_ids(name) for name in names}
+    norm_ids = {name: node_ids(name) for name in graph.norms}
+    expanded_norms = {node_id for members in norm_ids.values() for node_id in members}
     expanded = {node_id for members in ids.values() for node_id in members}
+    goal_ids = {node_id for goal in graph.goals for node_id in ids[goal]}
     requires = graph.requires(task.params) if callable(graph.requires) else graph.requires
     if len(set(conditions)) != len(conditions):
         raise ValueError(f"Duplicate condition in {type(scoring).__name__}")
     for mapping, allowed in (
         (requires, (*names, *expanded)),
+        (graph.goal_norms, (*graph.goals, *goal_ids)),
         (graph.quantities, names),
         (graph.alternatives, names),
         (graph.events, names),
         (graph.confirmations, names),
         (graph.sources, (*names, *graph.norms)),
         (graph.prompts, (*names, *graph.norms)),
-        (graph.regions, (*names, *expanded, *graph.norms)),
+        (graph.regions, (*names, *expanded, *graph.norms, *expanded_norms)),
     ):
         unknown = mapping.keys() - set(allowed)
         if unknown:
             raise ValueError(f"Unknown conditions in {type(scoring).__name__}: {sorted(unknown)}")
+
+    goal_norms: dict[str, list[str]] = {}
+    for goal, norms in graph.goal_norms.items():
+        for target in ids.get(goal, (goal,)):
+            for norm in norms:
+                goal_norms.setdefault(target, []).extend(norm_ids.get(norm, (norm,)))
+    linked = {name for norms in goal_norms.values() for name in norms}
+    unknown = linked - expanded_norms
+    if unknown:
+        raise ValueError(f"Unknown norms in {task.id}: {sorted(unknown)}")
 
     def condition(name, layer, unit=None):
         method = getattr(scoring, name)
@@ -898,6 +931,7 @@ def _bind_graph(task, scoring):
             name in graph.events,
             None if unit is None else unit[1],
             _rubric_regions(scoring, identity),
+            tuple(dict.fromkeys(goal_norms.get(identity, ()))),
         )
 
     edges = []
@@ -926,7 +960,7 @@ def _bind_graph(task, scoring):
 
     nodes = tuple(condition(name, "goal", unit) for name in graph.goals for unit in units.get(name, (None,)))
     steps = tuple(condition(name, "step", unit) for name in graph.steps for unit in units.get(name, (None,)))
-    norms = tuple(condition(name, "norm") for name in graph.norms)
+    norms = tuple(condition(name, "norm", unit) for name in graph.norms for unit in units.get(name, (None,)))
     diagnostics = tuple(getattr(scoring, name) for name in graph.diagnostic_names)
     events = tuple((name, getattr(scoring, event)) for name, event in graph.events.items())
     confirmation_steps = get(task.params, "required_stable_steps", 1)

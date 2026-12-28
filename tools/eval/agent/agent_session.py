@@ -6,7 +6,7 @@ import json
 import re
 import socket
 import traceback
-from contextlib import AsyncExitStack, suppress
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
@@ -118,20 +118,91 @@ async def agent_turn(options, provider, template, binary, folder, write_log, run
         write_json(folder / "usage.json", {"agent": asdict(run), **usage})
         return usage
 
+    with error_boundary("sandbox_build"):
+        existing_workspace = folder / "sandbox/workspace"
+        if resume_info and existing_workspace.is_dir():
+            sandbox = Sandbox(
+                folder / f"sandbox_resume_{uuid4().hex[:8]}",
+                template,
+                binary,
+                episode=True,
+                workspace=existing_workspace,
+            )
+        else:
+            sandbox = Sandbox(folder / "sandbox", template, binary, episode=episode is not None)
+
+    try:
+        async with _prepared_harness(
+            options, run, mode, folder, sandbox, proxy, journal, resume_info
+        ) as ready:
+            module, tool_names, prompt, reference = ready
+            is_done = (
+                (lambda: terminal.done() or proxy.exhausted.is_set())
+                if mode == "episode" and episode is not None
+                else None
+            )
+            turn = Turn(mode, options.model, provider.effort, provider.protocol, is_done=is_done)
+            async with asyncio.timeout(options.timeout if mode == "connect" else None):
+                session = asyncio.create_task(
+                    module.run(turn, sandbox, tool_names, prompt, reference, journal)
+                )
+                limit = asyncio.create_task(proxy.exhausted.wait())
+                try:
+                    await asyncio.wait(
+                        (session, limit, terminal, proxy.failure), return_when=asyncio.FIRST_COMPLETED
+                    )
+                    if proxy.failure.done():
+                        raise proxy.failure.result()
+                    if terminal.done():
+                        journal({"event": "episode_finished", "stop_reason": terminal.result()})
+                    elif limit.done():
+                        journal(
+                            {
+                                "event": "cost_exhausted",
+                                "cost": usage_summary()["cost"],
+                                "limit": options.max_episode_cost,
+                            }
+                        )
+                    elif failure is not None:
+                        raise failure
+                    else:
+                        session.result()
+                finally:
+                    session.cancel()
+                    limit.cancel()
+                    await asyncio.gather(session, limit, return_exceptions=True)
+    except Exception as error:
+        classified = sdk_exception(error)
+        journal(
+            {
+                "event": "agent_error",
+                "error_type": classified.error_type,
+                "error": str(classified),
+                "traceback": "".join(traceback.format_exception(error)),
+            }
+        )
+        if classified is error:
+            raise
+        raise classified from error
+    finally:
+        with error_boundary("recording_error"):
+            usage = {"agent": asdict(run), **usage_summary()}
+            write_log.flush(empty_cost=usage["cost"])
+            write_json(folder / "usage.json", usage)
+
+    if not replaying and not proxy.accepted:
+        raise TrialError("unknown", f"no model request succeeded, see {transcript}")
+    if mode == "connect" and not re.search(r"purple.*circle", result or "", re.IGNORECASE | re.DOTALL):
+        raise RuntimeError(f"model did not identify connectivity probe image, see {transcript}")
+    return usage_summary()
+
+
+@asynccontextmanager
+async def _prepared_harness(options, run, mode, folder, sandbox, proxy, journal, resume_info):
+    episode = proxy.episode
+    replaying = options.harness == "replay"
     module = importlib.import_module(f"tools.agent.harness.{options.harness}")
     with socket.socket() as host:
-        with error_boundary("sandbox_build"):
-            existing_workspace = folder / "sandbox/workspace"
-            if resume_info and existing_workspace.is_dir():
-                sandbox = Sandbox(
-                    folder / f"sandbox_resume_{uuid4().hex[:8]}",
-                    template,
-                    binary,
-                    episode=True,
-                    workspace=existing_workspace,
-                )
-            else:
-                sandbox = Sandbox(folder / "sandbox", template, binary, episode=episode is not None)
         conversation = None
         if mode == "episode" and not replaying:
             resume_session_id = _resolve_resume_session_id(folder, options.harness, resume_info)
@@ -142,140 +213,79 @@ async def agent_turn(options, provider, template, binary, folder, write_log, run
         work = sandbox.workspace
         host.bind(("127.0.0.1", 0))
         host.listen()
-        try:
-            app = Starlette(
-                routes=[]
-                if replaying
-                else [
-                    Route("/v1/{endpoint:path}", proxy, methods=["POST"]),
-                    Route("/v1beta/{endpoint:path}", proxy, methods=["POST"]),
-                ]
+        app = Starlette(
+            routes=[]
+            if replaying
+            else [
+                Route("/v1/{endpoint:path}", proxy, methods=["POST"]),
+                Route("/v1beta/{endpoint:path}", proxy, methods=["POST"]),
+            ]
+        )
+        tool_names = ()
+        if episode is not None:
+            app.routes.append(mcp_route(proxy, journal))
+            if not replaying:
+                with error_boundary("mcp_error"):
+                    async with mcp_client(episode["mcp_url"]) as client:
+                        specs = (await client.list_tools()).tools
+                        tool_names = tuple(tool.name for tool in specs)
+        command = boundary_command(sandbox, host.getsockname()[1], proxy.provider)
+        local_boundary = options.harness in {"dsh", "antigravity"}
+        if local_boundary:
+            app.add_route(
+                f"{module.BOUNDARY_PREFIX}{ROUTES['chat']}",
+                module.boundary_response(command),
+                methods=["POST"],
             )
-            tool_names = ()
-            if episode is not None:
-                app.routes.append(mcp_route(episode["mcp_url"], journal, proxy.fail))
-                if not replaying:
-                    with error_boundary("mcp_error"):
-                        async with mcp_client(episode["mcp_url"]) as client:
-                            specs = (await client.list_tools()).tools
-                            tool_names = tuple(tool.name for tool in specs)
-            command = boundary_command(sandbox, host.getsockname()[1], provider)
-            local_boundary = options.harness in {"dsh", "antigravity"}
-            if local_boundary:
-                app.add_route(
-                    f"{module.BOUNDARY_PREFIX}{ROUTES['chat']}",
-                    module.boundary_response(command),
-                    methods=["POST"],
-                )
-            with error_boundary("sandbox_build"):
-                sandbox.configure(module.environment(sandbox, options.model, LOCAL_TOKEN))
-            prefix = Runtime.load(options.harness).tool_prefix
-            prompt, reference = prepare_brief(mode, work, folder, episode, prefix)
-            if replaying:
-                data = options.replay_commands.read_bytes()
-                if sha256(data).hexdigest() != run.settings["replay"]["sha256"]:
-                    raise ValueError("Command timeline changed after the evaluation started")
-                if options.replay_commands.suffix == ".json":
-                    commands = json.loads(data)["commands"]
-                    data = "".join(
-                        json.dumps(
-                            {"step": step, "command.type": row["type"], "command.values": row["values"]}
-                        )
-                        + "\n"
-                        for step, row in enumerate(commands, 1)
-                    ).encode()
-                (work / module.TRAJECTORY_FILE).write_bytes(data)
+        with error_boundary("sandbox_build"):
+            sandbox.configure(module.environment(sandbox, options.model, LOCAL_TOKEN))
+        prefix = Runtime.load(options.harness).tool_prefix
+        prompt, reference = prepare_brief(mode, work, folder, episode, prefix)
+        if replaying:
+            data = options.replay_commands.read_bytes()
+            if sha256(data).hexdigest() != run.settings["replay"]["sha256"]:
+                raise ValueError("Command timeline changed after the evaluation started")
+            if options.replay_commands.suffix == ".json":
+                commands = json.loads(data)["commands"]
+                data = "".join(
+                    json.dumps({"step": step, "command.type": row["type"], "command.values": row["values"]})
+                    + "\n"
+                    for step, row in enumerate(commands, 1)
+                ).encode()
+            (work / module.TRAJECTORY_FILE).write_bytes(data)
 
-            async with AsyncExitStack() as resources:
-                with error_boundary("sandbox_build"):
-                    await resources.enter_async_context(sandbox.listen(app))
-                resources.push_async_callback(proxy.drain)
-                with error_boundary("boundary_probe"):
-                    await module.probe(sandbox, command, work / BOUNDARY_FILE, journal)
-                    if local_boundary:
-                        app.routes.pop()
-                    evidence = work / BOUNDARY_FILE
-                    journal({"event": "boundary", **json.loads(evidence.read_text())})
-                    evidence.unlink()
-                if conversation is not None:
-                    conversation.check_persistence(module, work, journal)
-                prompt, reference = _apply_resume_prompt(
-                    prompt,
-                    reference,
-                    episode,
-                    resume_info,
-                    prefix,
-                    has_session=conversation is not None and conversation.id is not None,
-                )
-                if episode is not None and not replaying:
-                    proxy.inspect_request = check_tool_visibility(specs, prefix, prompt, journal)
-                journal(
-                    {
-                        "event": "user",
-                        "text": prompt,
-                        "reference_image": reference is not None,
-                        "image_path": f"sandbox/workspace/{reference}" if reference else None,
-                    }
-                )
-                is_done = (
-                    (lambda: terminal.done() or proxy.exhausted.is_set())
-                    if mode == "episode" and episode is not None
-                    else None
-                )
-                turn = Turn(mode, options.model, provider.effort, provider.protocol, is_done=is_done)
-                async with asyncio.timeout(options.timeout if mode == "connect" else None):
-                    session = asyncio.create_task(
-                        module.run(turn, sandbox, tool_names, prompt, reference, journal)
-                    )
-                    limit = asyncio.create_task(proxy.exhausted.wait())
-                    try:
-                        await asyncio.wait(
-                            (session, limit, terminal, proxy.failure), return_when=asyncio.FIRST_COMPLETED
-                        )
-                        if proxy.failure.done():
-                            raise proxy.failure.result()
-                        if terminal.done():
-                            journal({"event": "episode_finished", "stop_reason": terminal.result()})
-                        elif limit.done():
-                            journal(
-                                {
-                                    "event": "cost_exhausted",
-                                    "cost": usage_summary()["cost"],
-                                    "limit": options.max_episode_cost,
-                                }
-                            )
-                        elif failure is not None:
-                            raise failure
-                        else:
-                            session.result()
-                    finally:
-                        session.cancel()
-                        limit.cancel()
-                        await asyncio.gather(session, limit, return_exceptions=True)
-        except Exception as error:
-            classified = sdk_exception(error)
+        async with AsyncExitStack() as resources:
+            with error_boundary("sandbox_build"):
+                await resources.enter_async_context(sandbox.listen(app))
+            resources.push_async_callback(proxy.drain)
+            with error_boundary("boundary_probe"):
+                await module.probe(sandbox, command, work / BOUNDARY_FILE, journal)
+                if local_boundary:
+                    app.routes.pop()
+                evidence = work / BOUNDARY_FILE
+                journal({"event": "boundary", **json.loads(evidence.read_text())})
+                evidence.unlink()
+            if conversation is not None:
+                conversation.check_persistence(module, work, journal)
+            prompt, reference = _apply_resume_prompt(
+                prompt,
+                reference,
+                episode,
+                resume_info,
+                prefix,
+                has_session=conversation is not None and conversation.id is not None,
+            )
+            if episode is not None and not replaying:
+                proxy.inspect_request = check_tool_visibility(specs, prefix, prompt, journal)
             journal(
                 {
-                    "event": "agent_error",
-                    "error_type": classified.error_type,
-                    "error": str(classified),
-                    "traceback": "".join(traceback.format_exception(error)),
+                    "event": "user",
+                    "text": prompt,
+                    "reference_image": reference is not None,
+                    "image_path": f"sandbox/workspace/{reference}" if reference else None,
                 }
             )
-            if classified is error:
-                raise
-            raise classified from error
-        finally:
-            with error_boundary("recording_error"):
-                usage = {"agent": asdict(run), **usage_summary()}
-                write_log.flush(empty_cost=usage["cost"])
-                write_json(folder / "usage.json", usage)
-
-    if not replaying and not proxy.accepted:
-        raise TrialError("unknown", f"no model request succeeded, see {transcript}")
-    if mode == "connect" and not re.search(r"purple.*circle", result or "", re.IGNORECASE | re.DOTALL):
-        raise RuntimeError(f"model did not identify connectivity probe image, see {transcript}")
-    return usage_summary()
+            yield module, tool_names, prompt, reference
 
 
 def check_tool_visibility(specs, prefix, prompt, journal):

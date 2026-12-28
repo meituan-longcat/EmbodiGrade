@@ -75,6 +75,21 @@ class PoseIK:
 
 
 @dataclass(frozen=True)
+class _JointTree:
+    """Host arrays and selected joints shared by URDF export and collision filtering."""
+
+    parent: np.ndarray
+    child: np.ndarray
+    kinds: np.ndarray
+    q_start: np.ndarray
+    tree: np.ndarray
+    movable: np.ndarray
+    controlled: np.ndarray
+    joint_of: np.ndarray
+    mounts: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class _ContactGaps:
     bodies: np.ndarray
     shapes: np.ndarray
@@ -724,13 +739,22 @@ class Kinematics:
     """Solve world tool poses and plan from the same collision-aware robot model."""
 
     def __init__(self, env, name, *, upstream=None, orientation_only=False):
+        chain = self._init_chain_metadata(env, name, upstream, orientation_only)
+        meshes = body_meshes(env, include_bodies=env.physics.robot_bodies)
+        branches = self._init_chain_geometry(chain, meshes)
+        locks = self._init_urdf(chain, branches, meshes)
+        self._init_collision_model(chain, meshes, locks)
+
+    def _init_chain_metadata(self, env, name, upstream, orientation_only) -> _JointTree:
         model = env.physics.model
         self.env = env
         targets = (name,) if isinstance(name, str) else tuple(name)
         if not targets or len(set(targets)) != len(targets):
             raise ValueError("IK chain requires one or more unique target parts")
         self.targets = targets
-        self.parts = tuple(dict.fromkeys((*((upstream,) if upstream is not None else ()), *targets)))
+        ancestors = (upstream,) if isinstance(upstream, str) else upstream or ()
+        self.parts = tuple(dict.fromkeys((*ancestors, *targets)))
+        self.mobile = env.part(self.parts[0]).kind == "base"
         self.part = env.part(targets[0])
         self.orientation_only = orientation_only
         if isinstance(orientation_only, bool):
@@ -743,8 +767,7 @@ class Kinematics:
         self.device = DeviceCfg(device=torch.device(str(model.device) if model.device.is_cuda else "cuda:0"))
 
         parent, child, kinds = model.joint_parent.numpy(), model.joint_child.numpy(), model.joint_type.numpy()
-        q_start, qd_start = model.joint_q_start.numpy(), model.joint_qd_start.numpy()
-        x_p, x_c = model.joint_X_p.numpy(), model.joint_X_c.numpy()
+        q_start = model.joint_q_start.numpy()
         tree = np.flatnonzero(model.joint_articulation.numpy() >= 0)
         movable = tree[np.isin(kinds[tree], (newton.JointType.REVOLUTE, newton.JointType.PRISMATIC))]
         self.coordinates = [i for part in self.parts for i in env.binding(part).coordinates]
@@ -775,7 +798,7 @@ class Kinematics:
             top_parent = None
             while body >= 0:
                 joint = joint_of[body]
-                if joint < 0 or (kinds[joint] != FIXED and joint not in controlled_set):
+                if joint < 0 or (not self.mobile and kinds[joint] != FIXED and joint not in controlled_set):
                     break
                 if joint in controlled_set:
                     remaining.discard(joint)
@@ -830,15 +853,22 @@ class Kinematics:
             if node >= 0 and joint_of[node] >= 0:
                 self.owner_part[body] = owner_of_joint[joint_of[node]]
 
+        return _JointTree(parent, child, kinds, q_start, tree, movable, controlled, joint_of, unique_mounts)
+
+    def _init_chain_geometry(self, chain, meshes):
+        env = self.env
+        parent, child, tree = chain.parent, chain.child, chain.tree
+        joint_of = chain.joint_of
+        x_c = env.physics.model.joint_X_c.numpy()
         # Export the entire moving subtree plus any intervening fixed links below self.root.
         # For a torso solve this includes both arms and the head, even when held at measured coordinates.
         seed_bodies = []
-        for mount in unique_mounts:
+        for mount in chain.mounts:
             node = mount
             while node != self.root:
                 seed_bodies.append(node)
                 node = int(parent[joint_of[node]])
-        for j in controlled:
+        for j in chain.controlled:
             if int(parent[j]) == self.root:
                 seed_bodies.append(int(child[j]))
         branches, seen_branches = [], set()
@@ -854,11 +884,27 @@ class Kinematics:
                     if next_body not in seen_branches:
                         seen_branches.add(next_body)
                         queue.append(next_body)
-        joints = [joint_of[body] for body in branches]
+        # cuRobo only imports ancestors of tools and collision links. Display-only
+        # branches (for example the steering and drive joints) have no locks there.
+        required = set(self.tool_bodies) | {body for body, _, _ in meshes}
+        for body in reversed(branches):
+            if body in required:
+                required.add(parent[joint_of[body]])
+        branches = [body for body in branches if body in required]
         offsets = [None] * len(env.rigid_labels)
-        for body, joint in zip(branches, joints, strict=True):
+        for body in branches:
+            joint = joint_of[body]
             offsets[body] = wp.transform_inverse(wp.transform(*np.split(x_c[joint], [3])))
         self.link_offsets = offsets
+        return branches
+
+    def _init_urdf(self, chain, branches, meshes):
+        env = self.env
+        model = env.physics.model
+        controlled = chain.controlled
+        qd_start = model.joint_qd_start.numpy()
+        x_p = model.joint_X_p.numpy()
+        offsets = self.link_offsets
         self.names = [f"j{j}" for j in controlled]
         spans = []
         start = 0
@@ -903,6 +949,10 @@ class Kinematics:
             model.joint_velocity_limit.numpy(),
             model.joint_axis.numpy(),
         )
+        if self.mobile:
+            self.travel_per_step = (
+                np.r_[env.task.robot.max_vel, velocity[qd_start[controlled[3:]]]] * env.physics.control_dt
+            )
 
         urdf = [
             '<robot name="robot">',
@@ -912,9 +962,10 @@ class Kinematics:
         locks = {}
         self.lock_coordinates = []
         joint_q = env.joint_q
-        for j in joints:
-            up, body = int(parent[j]), int(child[j])
-            kind = URDF_TYPES[kinds[j]]
+        for body in branches:
+            j = chain.joint_of[body]
+            up = int(chain.parent[j])
+            kind = URDF_TYPES[chain.kinds[j]]
             above = wp.transform_identity() if up == self.root else offsets[up]
             transform = wp.transform_multiply(above, wp.transform(*np.split(x_p[j], [3])))
             urdf += [f'<link name="b{body}"/>', f'<joint name="j{j}" type="{kind}">', origin(transform)]
@@ -926,7 +977,7 @@ class Kinematics:
                 urdf += [f'<axis xyz="{" ".join(map(str, axes[d]))}"/>', f"<limit {limit}/>"]
                 if j not in controlled:
                     joint_name = f"j{j}"
-                    coordinate = int(q_start[j])
+                    coordinate = int(chain.q_start[j])
                     locks[joint_name] = float(joint_q[coordinate])
                     self.lock_coordinates.append(
                         (joint_name, coordinate, f"b{body}", axes[d], kind == "prismatic")
@@ -936,8 +987,6 @@ class Kinematics:
             urdf += [f'<joint name="{frame}" type="fixed">', origin(offsets[tool_body])]
             urdf += [f'<parent link="b{tool_body}"/>', f'<child link="{frame}"/>', "</joint>"]
 
-        robot_bodies = env.physics.robot_bodies
-        meshes = body_meshes(env, include_bodies=robot_bodies)
         self.stationary_bodies = [b for b, _, _ in meshes if offsets[b] is None]
         self.body_spheres = []
         inverse = wp.transform_inverse(self.root_pose())
@@ -958,6 +1007,15 @@ class Kinematics:
             (f"b{body}", env.rigid_labels[body]) for body in (*branches, *self.stationary_bodies)
         )
 
+        return locks
+
+    def _init_collision_model(self, chain, meshes, locks):
+        env = self.env
+        model = env.physics.model
+        parent, child, kinds = chain.parent, chain.child, chain.kinds
+        q_start, movable, joint_of = chain.q_start, chain.movable, chain.joint_of
+        offsets = self.link_offsets
+        robot_bodies = env.physics.robot_bodies
         # Collapse rigid components for pair filtering, including the root's fixed links.
         rigid_parent = np.full(len(env.rigid_labels), -1, dtype=int)
         fixed = (kinds == FIXED) & np.isin(parent, robot_bodies) & np.isin(child, robot_bodies)
@@ -1030,7 +1088,13 @@ class Kinematics:
         self.grasp_links = list(
             dict.fromkeys(link for _, _, _, links in self._target_attachments for link in links)
         )
+
         settings = self.part if self.part.kind == "arm" else arms[0]
+        self._init_collision_spheres(meshes, components, neighbors, finger_groups, settings, locks)
+
+    def _init_collision_spheres(self, meshes, components, neighbors, finger_groups, settings, locks):
+        env = self.env
+        offsets = self.link_offsets
         spheres = {}
         for body, vertices, faces in meshes:
             if offsets[body] is not None:
@@ -1675,7 +1739,16 @@ class Kinematics:
                 pos_error[row, valid] / POSITION_TOLERANCE + rot_error[row, valid] / ORIENTATION_TOLERANCE
             )
             scores = self.posture_cost(candidates, reference[row]) + tiebreak
-            best = valid[int(np.argmin(scores))]
+            if self.mobile:
+                # Rank redundant solutions by simultaneous travel time before posture.
+                # Use the translation norm so the ranking is independent of world yaw.
+                travel = np.abs(candidates - reference[row])
+                steps = travel / self.travel_per_step
+                linear = np.linalg.norm(travel[:, :2], axis=1) / min(self.travel_per_step[:2])
+                frames = np.ceil(np.maximum(linear, steps[:, 2:].max(axis=1)))
+                best = valid[np.lexsort((scores, frames))[0]]
+            else:
+                best = valid[int(np.argmin(scores))]
             ok[row] = True
             chosen[row] = positions[row, best]
         return ok, chosen
@@ -1685,6 +1758,10 @@ class Kinematics:
         solver = planner.ik_solver
         for biased in (True, False) if self._part_seeds else (False,):
             seeds = self._ik_seeds(start.position, biased=biased)
+            if self.mobile:
+                # The planar slides have no mechanical end stops. Seed them at the
+                # measured location, keeping the sampled upper-body configurations.
+                seeds[:, :, :3] = start.position[:, None, :3]
             result = solver.solve_pose(
                 goal, current_state=start, seed_config=seeds, return_seeds=solver.config.num_seeds
             )
@@ -1700,6 +1777,18 @@ class Kinematics:
             if ok[0]:
                 return chosen[0]
         return None
+
+    def solve_mobile(self, poses, *, obstacles=None):
+        """Jointly solve tool goals, returning a local base delta (m, m, rad) and absolute joints."""
+        planner, start = self._prepare_plan(obstacles, None)
+        goal = self.local((poses[0] if len(poses) == 1 else poses,))
+        target = self._select_plan_goal(planner, goal, start)
+        if target is None:
+            return None
+        delta = target[:3].astype(float) - self.env.joint_q[self.coordinates[:3]]
+        delta[:2] = column_matrices([self.env.robot_base_pose()])[0, :2, :2].T @ delta[:2]
+        delta[2] = np.arctan2(np.sin(delta[2]), np.cos(delta[2]))
+        return delta, target[3:]
 
     def _validate_goal(self, pose):
         if len(self.tool_frames) == 1:
@@ -2277,7 +2366,7 @@ class Kinematics:
         )
 
 
-def simultaneous_collisions(env, arms, strokes, *, obstacles=()):
+def simultaneous_collisions(env, arms, strokes, *, obstacles=(), moving_base=False):
     """Check complete commanded postures using existing robot sphere models and Newton FK."""
     model = env.physics.model
     updates = [(planner.coordinates, rows) for planner, rows in arms]
@@ -2327,7 +2416,7 @@ def simultaneous_collisions(env, arms, strokes, *, obstacles=()):
                     pair = tuple(sorted((env.rigid_labels[a], env.rigid_labels[b])))
                     depths[pair] = max(depths.get(pair, 0.0), float(penetration))
             if boxes:
-                active = np.array([planner.link_offsets[b] is not None for b in bodies], dtype=bool)
+                active = np.array([moving_base or planner.link_offsets[b] is not None for b in bodies])
                 sphere_active = active[sphere_bodies]
                 if sphere_active.any():
                     active_centers = centers[sphere_active]

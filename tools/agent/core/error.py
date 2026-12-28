@@ -53,7 +53,9 @@ _ERROR_PATTERNS = tuple(
             r'server_error|internal_server_error|"type":\s*"api_error"|'
             r"(?:API Error:|unexpected status) 5\d\d\b|server error mid-response|"
             r"unexpected end of json input|upstream_stream_read_error|"
-            r"upstream response stream was interrupted",
+            r"upstream response stream was interrupted|upstream_http2_stream_error|"
+            r"upstream http/2 stream failed|502 bad gateway|503 service unavailable|"
+            r"504 gateway time-?out|upstream error: do request failed",
         ),
         ("api_stalled", r"stream idle timeout|response stalled|timed out|timeout"),
         (
@@ -136,6 +138,136 @@ def upstream_error(status, event, raw):
     return TrialError(name, f"HTTP {status}: {raw}")
 
 
+def _is_transient_upstream_pool_error(effective, detail, event, raw):
+    """Treat transient proxy/vendor pool misrouting errors as retryable server errors."""
+    payload = event
+    if not isinstance(payload, dict) and raw:
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = None
+    err_obj = (
+        detail
+        if isinstance(detail, dict)
+        else (_extract_error_detail(payload) if isinstance(payload, dict) else None)
+    )
+    text = f"{json.dumps(payload, ensure_ascii=False) if isinstance(payload, dict) else ''}\n{raw}"
+    ext_error = (payload.get("ext") or {}).get("error") if isinstance(payload, dict) else None
+    message = str(err_obj.get("message") or "").lower() if isinstance(err_obj, dict) else ""
+    if isinstance(ext_error, dict) and ext_error.get("source") == "UPSTREAM_VENDOR":
+        upstream_status = ext_error.get("upstreamStatus")
+        if effective == 404 and upstream_status in (None, 404):
+            return _not_missing_model(text)
+        if (
+            effective == 403
+            and upstream_status in (None, 403)
+            and any(
+                marker in message
+                for marker in (
+                    "verify your account",
+                    "disabled in this account",
+                    "account has been disabled",
+                    "account is disabled",
+                )
+            )
+        ):
+            return True
+        if (
+            effective == 400
+            and upstream_status in (None, 400)
+            and "user location is not supported" in message
+        ):
+            return True
+    if isinstance(err_obj, dict) and err_obj.get("type") == "upstream_error":
+        if effective == 404:
+            return _not_missing_model(text)
+        if effective == 401:
+            return "wrong api endpoint" in message or "invalid subscription key" in message
+        if effective in (200, 403):
+            code = str(err_obj.get("code") or "").lower()
+            if (
+                "upstream access forbidden" in message
+                or "temporarily unavailable" in message
+                or code == "5xx"
+            ):
+                return True
+    if isinstance(err_obj, dict):
+        code = str(err_obj.get("code") or "").lower()
+        err_type = str(err_obj.get("type") or "").lower()
+        if "request failed, please try again later" in message:
+            return True
+        if effective in (200, 400) and "unexpected end of json input" in message:
+            return True
+        if effective in (200, 400) and (
+            code in ("upstream_stream_read_error", "upstream_http2_stream_error")
+            or err_type == "upstream_http2_stream_error"
+            or "upstream response stream was interrupted" in message
+            or "upstream http/2 stream failed" in message
+        ):
+            return True
+        if effective in (200, 400) and (
+            code in ("429", "500", "502", "503", "504")
+            or err_type in ("429", "500", "502", "503", "504")
+            or any(
+                marker in message
+                for marker in (
+                    "502 bad gateway",
+                    "503 service unavailable",
+                    "504 gateway time-out",
+                    "504 gateway timeout",
+                    "upstream error: do request failed",
+                )
+            )
+        ):
+            return True
+        if effective in (200, 400) and (
+            "request body buffering capacity is exhausted" in message
+            or re.search(r"\bbad response status code (?:429|5\d\d)\b", message)
+        ):
+            return True
+        if effective in (200, 400) and (
+            "invalid `signature` in `thinking` block" in message
+            or "invalid signature in thinking block" in message
+        ):
+            return True
+        if (
+            effective in (200, 400)
+            and "invokemodelwithresponsestream" in message
+            and any(
+                marker in message
+                for marker in (
+                    "serviceunavailableexception",
+                    "throttlingexception",
+                    "internalserverexception",
+                    "modelstreamerrorexception",
+                    "modeltimeoutexception",
+                    "statuscode: 429",
+                    "statuscode: 500",
+                    "statuscode: 502",
+                    "statuscode: 503",
+                    "statuscode: 504",
+                )
+            )
+        ):
+            return True
+    if effective in (200, 400):
+        lower_text = text.lower()
+        if any(
+            marker in lower_text
+            for marker in (
+                "upstream_http2_stream_error",
+                "upstream http/2 stream failed",
+                "502 bad gateway",
+                "503 service unavailable",
+                "504 gateway time-out",
+                "504 gateway timeout",
+                "upstream error: do request failed",
+            )
+        ):
+            return True
+    return False
+
+
 def _extract_error_detail(event):
     if not isinstance(event, dict):
         return event
@@ -147,58 +279,20 @@ def _extract_error_detail(event):
     return event
 
 
-def _is_transient_upstream_pool_error(effective, detail, event, raw):
-    """Treat transient proxy/vendor pool misrouting errors as retryable server errors."""
-    payload = event
-    if not isinstance(payload, dict) and raw:
-        try:
-            payload = json.loads(raw)
-        except ValueError:
-            payload = None
-    err_obj = detail if isinstance(detail, dict) else _extract_error_detail(payload)
-    if effective in (200, 400) and isinstance(err_obj, dict):
-        message = str(err_obj.get("message") or "").lower()
-        if (
-            str(err_obj.get("code") or "").lower() == "upstream_stream_read_error"
-            or "upstream response stream was interrupted" in message
-            or "unexpected end of json input" in message
-        ):
-            return True
-    text = f"{json.dumps(payload, ensure_ascii=False) if isinstance(payload, dict) else ''}\n{raw}"
-    ext_error = (payload.get("ext") or {}).get("error") if isinstance(payload, dict) else None
-    if isinstance(ext_error, dict) and ext_error.get("source") == "UPSTREAM_VENDOR":
-        upstream_status = ext_error.get("upstreamStatus")
-        if effective == 404 and upstream_status in (None, 404):
-            return _not_missing_model(text)
-        if effective == 403 and upstream_status in (None, 403) and isinstance(err_obj, dict):
-            message = str(err_obj.get("message") or "").lower()
-            return any(
-                marker in message
-                for marker in (
-                    "verify your account",
-                    "disabled in this account",
-                    "account has been disabled",
-                    "account is disabled",
-                )
-            )
-        if effective == 400 and upstream_status in (None, 400) and isinstance(err_obj, dict):
-            return "user location is not supported" in str(err_obj.get("message") or "").lower()
-    if isinstance(err_obj, dict) and err_obj.get("type") == "upstream_error":
-        if effective == 404:
-            return _not_missing_model(text)
-        if effective == 401:
-            message = str(err_obj.get("message") or "").lower()
-            return "wrong api endpoint" in message or "invalid subscription key" in message
-        if effective in (200, 403):
-            message = str(err_obj.get("message") or "").lower()
-            return "upstream access forbidden" in message
-    return False
-
-
 def _not_missing_model(text):
     if _match_error(text) == "model_not_found":
         return False
-    return not any(marker in text for marker in ("model_not_found", "不支持的模型类型", "配置不存在"))
+    message = text.lower()
+    return not any(
+        marker in message
+        for marker in (
+            "unsupported model type",
+            "unsupported_model_type",
+            "configuration not found",
+            "configuration does not exist",
+            "configuration_not_found",
+        )
+    )
 
 
 def response_stop_error_type(event):

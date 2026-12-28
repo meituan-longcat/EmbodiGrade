@@ -114,7 +114,7 @@ def gemini_output(response: dict) -> Iterator[tuple[str, dict]]:
                 yield (
                     "tool_call",
                     dict(
-                        id=call.get("id") or call["name"],
+                        id=call.get("id"),
                         name=call["name"],
                         arguments=call.get("args", {}),
                     ),
@@ -131,11 +131,21 @@ OUTPUT = {
 }
 
 
-def request_content(protocol: str, request: dict) -> Iterator[tuple[str | None, object, bool]]:
+def request_content(
+    protocol: str, request: dict, *, gemini_calls=None
+) -> Iterator[tuple[str | None, object, bool]]:
     """Yield user attachments and tool replies, including their native call identifiers."""
     history = request.get(HISTORY[protocol])
     if not isinstance(history, list):
         return
+    if protocol == "gemini" and gemini_calls:
+        # A compacted history can start midway through a session. Match its replies
+        # to the corresponding suffix of model calls, in order within each name.
+        remaining = defaultdict(int)
+        for message in history:
+            for part in message.get("parts") or ():
+                if reply := part.get("functionResponse"):
+                    remaining[reply.get("name")] += 1
     for message in history:
         if protocol == "gemini":
             for part in message.get("parts") or ():
@@ -145,7 +155,14 @@ def request_content(protocol: str, request: dict) -> Iterator[tuple[str | None, 
                         resp = reply["response"]
                         items.append(resp if isinstance(resp, str) else json.dumps(resp, ensure_ascii=False))
                     items.extend(reply.get("parts") or ())
-                    yield reply.get("id") or reply.get("name"), items, False
+                    call_id = reply.get("id")
+                    if gemini_calls:
+                        name = reply.get("name")
+                        calls = gemini_calls.get(name, ())
+                        if not call_id and remaining[name] <= len(calls):
+                            call_id = calls[-remaining[name]]
+                        remaining[name] -= 1
+                    yield call_id, items, False
                 elif "inlineData" in part:
                     yield None, [part], False
             continue
@@ -279,6 +296,7 @@ class Trajectory:
         self.owners = {}
         self.children = defaultdict(list)
         self.calls = {}
+        self.gemini_calls = defaultdict(list)
         self.robot = defaultdict(deque)
         self.pending_robot = defaultdict(deque)
         self.seen_turns = defaultdict(set)
@@ -372,7 +390,10 @@ class Trajectory:
         boundary = self.boundaries.pop(owner, None)
         if boundary is not None:
             self.replacement(boundary, history_items(request.get(key)), request)
-        for call_id, content, is_error in request_content(self.protocol, patch):
+        replies = request if self.protocol == "gemini" else patch
+        for call_id, content, is_error in request_content(
+            self.protocol, replies, gemini_calls=self.gemini_calls
+        ):
             tool = self.calls.get(call_id)
             if tool is None or tool.returned:
                 continue
@@ -463,8 +484,12 @@ class Trajectory:
 
     def add_call(self, step, item):
         call_id, name = item["id"], item["name"]
+        if self.protocol == "gemini" and not call_id:
+            call_id = f"gemini-{len(self.calls) + 1}"
         if call_id in self.calls:
             return
+        if self.protocol == "gemini":
+            self.gemini_calls[name].append(call_id)
         arguments = arguments_object(item["arguments"])
         if not isinstance(arguments, dict):
             arguments = {"input": arguments}

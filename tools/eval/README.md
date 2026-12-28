@@ -16,7 +16,7 @@ UV_PROJECT_ENVIRONMENT=.venv-zeroshot bash tools/installation/install.sh
 .venv-zeroshot/bin/python -m tools.eval --help
 ```
 
-Install the [task release](../../bench/suites/README.md) directly in `bench/suites/`. Each scene contains its own robot and objects. Use the matching evaluator revision so the packaged behavior scripts match the reviewed hashes in `bench/core/behavior.sha256`.
+Install the [task release](../../bench/suites/README.md) directly in `bench/suites/`. Each scene contains its own robot and objects. Install only trusted packages because listing tasks runs their rubrics and object behavior scripts.
 
 ```bash
 .venv-zeroshot/bin/python -m tools.eval tasks --task basic_skills_60 --split eval

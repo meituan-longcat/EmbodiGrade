@@ -11,8 +11,9 @@ from collections import defaultdict
 from collections.abc import Iterable
 from copy import deepcopy
 from dataclasses import dataclass, replace
-from functools import partial
+from functools import cache, partial
 from hashlib import new
+from io import BytesIO
 from math import comb
 from pathlib import Path
 from random import Random
@@ -20,7 +21,7 @@ from statistics import mean, quantiles
 from subprocess import check_output
 from time import perf_counter
 from types import SimpleNamespace
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 import msgpack
 import numpy as np
@@ -183,11 +184,12 @@ class RubricSource:
     dirty: bool
     algorithm: str
     authored_blob: str | None = None
+    authored_path: str | None = None
 
     @classmethod
     def read(cls, root):
         root = Path(root)
-        algorithm = git(root, "rev-parse", "--show-object-format").strip().decode()
+        algorithm = object_format(root)
         source_paths = tuple(str(path) for path in SOURCES)
         names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *source_paths)
         paths = sorted({Path(name.decode()) for name in names.split(b"\0")[:-1]})
@@ -219,15 +221,26 @@ class RubricSource:
             algorithm,
         )
 
-    def with_authored(self, data):
+    def with_authored(self, data, path=None):
         """Add the task's fixed Rubric input to the repository source archive."""
         if data is None:
             return self
+        if self.authored_blob is not None:
+            raise ValueError("Rubric source already contains a task script")
         return replace(
             self,
             files=(*self.files, (AUTHORED_RUBRICS, data, "100644")),
             authored_blob=oid(self.algorithm, "blob", data).hex(),
+            authored_path=str(path) if path is not None else None,
         )
+
+    def matches(self, version):
+        """Compare the complete identities of shared code and the task script, including legacy records."""
+        return self.tree == version.get("tree") and self.authored_blob == version.get("authored_blob")
+
+    @property
+    def authored(self):
+        return next((data for path, data, _ in self.files if path == AUTHORED_RUBRICS), None)
 
     def version(self, snapshot=None):
         version = dict(
@@ -235,17 +248,27 @@ class RubricSource:
         )
         if self.authored_blob is not None:
             version["authored_blob"] = self.authored_blob
+        if self.authored_path is not None:
+            version["authored_path"] = self.authored_path
+        version["id"] = rubric_version_id(version)
         return version
+
+    def archive_bytes(self):
+        """Serialize the exact files used for scoring, including the task script."""
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as archive:
+            for name, data, mode in self.files:
+                entry = ZipInfo(name.as_posix())
+                entry.external_attr = int(mode, 8) << 16
+                archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
+        return buffer.getvalue()
 
     def archive(self, attempt):
         snapshot = None
         if self.authored_blob is not None or self.dirty or attempt.header["repository"]["dirty"]:
             snapshot = RUBRICS_ARCHIVE
-            with ZipFile(attempt.path / snapshot, "x", compression=ZIP_DEFLATED) as archive:
-                for name, data, mode in self.files:
-                    entry = ZipInfo(name.as_posix())
-                    entry.external_attr = int(mode, 8) << 16
-                    archive.writestr(entry, data, compress_type=ZIP_DEFLATED)
+            with (attempt.path / snapshot).open("xb") as stream:
+                stream.write(self.archive_bytes())
         return self.version(snapshot)
 
 
@@ -269,8 +292,18 @@ class Attempt:
     def success(self) -> bool:
         if not self.reward_valid:
             return False
-        checks = self.record["final_term_result"]["checks"]
-        return bool(checks) and all(check["credit"] == 1 for check in checks)
+        result = self.record.get("final_term_result") or {}
+        if "success" in result:
+            return result["success"] is True
+        if "outcome" in result:
+            return result["outcome"] == "success"
+        # Legacy records may contain only the node credits and norm traces.
+        checks = result.get("checks", ())
+        return (
+            bool(checks)
+            and all(check["credit"] == 1 for check in checks)
+            and not any(norm.get("violated_step") is not None for norm in result.get("norms", ()))
+        )
 
     @property
     def duration_s(self) -> float | None:
@@ -440,7 +473,7 @@ class RubricPhysics:
 
     @property
     def rigid_observables(self):
-        from tools.eval.record.recording import rigid_contact_arrays  # noqa: PLC0415 Load only for live reads.
+        from tools.eval.record.recording import rigid_contact_arrays  # noqa: PLC0415
 
         def capture():
             arrays = dict(rigid_contact_arrays(self.source))
@@ -509,7 +542,7 @@ class RubricPhysics:
         if name in PHYSICS_STATIC:
             return getattr(self.source, name)
         if name in PHYSICS_METHODS:
-            from sim.physics.simulation import Physics  # noqa: PLC0415 Resolve native scene methods on demand.
+            from sim.physics.simulation import Physics  # noqa: PLC0415
 
             return getattr(Physics, name).__get__(self, type(self))
         if name == "_relation_scene":
@@ -722,7 +755,7 @@ class RubricStream:
     """Write a compressed Rubric input record for each complete control frame."""
 
     def __init__(self, attempt):
-        from tools.eval.record.recording_data import ParticleCodec  # noqa: PLC0415 Initialize the recording codec.
+        from tools.eval.record.recording_data import ParticleCodec  # noqa: PLC0415
 
         self.attempt = attempt
         self.scene = None
@@ -732,7 +765,7 @@ class RubricStream:
         self.writer = self.output = None
 
     def sample(self, env, phase, substep=0):
-        from tools.eval.record.recording import records_particle_frame  # noqa: PLC0415 Access live recording policy.
+        from tools.eval.record.recording import records_particle_frame  # noqa: PLC0415
 
         substep_sample = phase == "substep"
         step = env.physics.frame + substep_sample
@@ -767,7 +800,10 @@ class RubricStream:
     def append(self, frame, samples, initial_result):
         import pyarrow as pa  # noqa: PLC0415 Load only while writing compressed frames.
 
-        from tools.eval.record.recording_data import RECORD, pack_state  # noqa: PLC0415 Load the frame wire format.
+        from tools.eval.record.recording_data import (  # noqa: PLC0415 Load the frame wire format.
+            RECORD,
+            pack_state,
+        )
 
         started = perf_counter()
         self.particles.begin(frame)
@@ -803,13 +839,35 @@ class RubricStream:
         )
 
 
-def archived_rubrics(attempt_path):
-    with ZipFile(attempt_path / RUBRICS_ARCHIVE) as archive:
-        return archive.read(AUTHORED_RUBRICS.as_posix())
+def rubric_version_id(version):
+    """Identify the scoring sources and any subsequent review of the recorded verdict."""
+    source = f"{(version.get('authored_blob') or '?')[:12]}@{(version.get('tree') or '?')[:12]}"
+    review = version.get("review_version")
+    return f"{source}+{review}" if review else source
+
+
+def archived_rubrics(attempt_path, expected_blob=None):
+    try:
+        with ZipFile(attempt_path / RUBRICS_ARCHIVE) as archive:
+            data = archive.read(AUTHORED_RUBRICS.as_posix())
+    except (BadZipFile, KeyError) as exc:
+        raise MissingRubricInput(f"Invalid {RUBRICS_ARCHIVE} in {attempt_path}") from exc
+    if expected_blob and script_blob(data) != expected_blob:
+        raise MissingRubricInput(f"Archived task script differs from authored_blob in {attempt_path}")
+    return data
 
 
 def git(root, *args):
     return check_output(("git", "-C", str(root), *args))
+
+
+@cache
+def object_format(root):
+    return git(root, "rev-parse", "--show-object-format").strip().decode()
+
+
+def script_blob(data):
+    return oid(object_format(Path(__file__).resolve().parents[2]), "blob", data).hex()
 
 
 def oid(algorithm, kind, data):
@@ -956,7 +1014,20 @@ def main() -> None:
         "--task-map", type=Path, metavar="PATH", help="CSV mapping historical task IDs to current report IDs"
     )
     parser.add_argument("runs", type=Path, nargs="+", metavar="RUN", help="evaluation run directories")
+    parser.add_argument(
+        "--versions", action="store_true", help="list recorded and recomputed scoring versions"
+    )
     args = parser.parse_args()
+    if args.versions:
+        print("Task\tRecorded version\tArchived script\tRegrades\tRecord")
+        for root in args.runs:
+            header = root / "attempt.json"
+            paths = [header] if header.is_file() else sorted(root.glob(ATTEMPT_PATTERN))
+            if not paths:
+                parser.error(f"No evaluation records in {root}")
+            for path in paths:
+                _print_version(path)
+        return
     comparison = compare_runs(args.runs, task_map=args.task_map)
     print(
         "Config\tModel\tTask\tMean score\tSuccess rate\tValid\tInvalid\t"
@@ -993,6 +1064,35 @@ def main() -> None:
             "Yes" if summary.pareto else "No" if summary.average_cost_usd is not None else "—",
             sep="\t",
         )
+
+
+def _print_version(path):
+    header = json.loads(path.read_bytes())
+    version = header.get("rubrics_version") or {}
+    script = "missing"
+    try:
+        data = archived_rubrics(path.parent)
+    except (OSError, MissingRubricInput):
+        pass
+    else:
+        actual = script_blob(data)
+        script = actual[:12]
+        if version.get("authored_blob") != actual:
+            script += " (differs from record)" if version.get("authored_blob") else " (unrecorded)"
+    revisions = []
+    latest = path.parent / "regrade.json"
+    for regrade in (latest, *sorted(path.parent.glob("regrades/*/regrade.json"))):
+        if regrade.is_file():
+            record = json.loads(regrade.read_bytes())
+            revisions.append(rubric_version_id(record.get("rubrics_version") or record))
+    print(
+        header["trial"]["task_item_id"],
+        rubric_version_id(version),
+        script,
+        ",".join(dict.fromkeys(revisions)) or "—",
+        path,
+        sep="\t",
+    )
 
 
 def _model_stats(config: str, model: str, rows: list[TaskStats]) -> ModelStats:

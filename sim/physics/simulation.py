@@ -372,6 +372,41 @@ def build_background(builder, background, gravity):
     )
 
 
+def _configure_contact_materials(builder, task, objects, fingers):
+    """Apply hand contact dimensions and the shared rigid material settings."""
+    hand = {b for b, label in enumerate(builder.body_label) if label.rsplit("/", 1)[-1] in HAND_LINKS}
+    # A single convex jaw against a round surface can collapse to one point. Preserve the
+    # pad's spin resistance there. Compound jaws already resolve a distributed contact patch.
+    for binding, b in fingers:
+        if len(binding.fingers) != 2:
+            continue
+        colliders = [
+            s
+            for s in builder.body_shapes[b]
+            if builder.shape_flags[s] & int(newton.ShapeFlags.COLLIDE_SHAPES)
+        ]
+        if len(colliders) == 1 and builder.shape_type[colliders[0]] == newton.GeoType.CONVEX_MESH:
+            hand.add(b)
+    force_shapes = [s for s, b in enumerate(builder.shape_body) if b in hand]
+    dimensions = builder.custom_attributes["mujoco:condim"]
+    dimensions.values = {
+        **(dimensions.values or {}),
+        **dict.fromkeys(force_shapes, HAND_CONDIM),
+    }
+    if task.rigid_groups and task.solver == "mujoco":
+        members = {name for _, group in task.rigid_groups for name in group}
+        for name, _, _, shapes in objects:
+            if name in members:
+                for shape in shapes:
+                    if builder.shape_type[shape] == newton.GeoType.CAPSULE:
+                        dimensions.values.setdefault(shape, 6)
+    builder.shape_gap[:] = [CONTACT_GAP] * builder.shape_count
+    builder.shape_material_ke[:] = [task.contact_stiffness] * builder.shape_count
+    builder.shape_material_kd[:] = [task.contact_damping] * builder.shape_count
+    for shape in force_shapes:
+        builder.shape_material_mu_torsional[shape] = HAND_TORSION
+
+
 def build_model(task, device=None, visuals=False):
     """Build the finalized Newton model and authored scene state without constructing a solver."""
     newton.config.cache_dir_meshes = CONVEX_CACHE
@@ -426,11 +461,15 @@ def build_model(task, device=None, visuals=False):
     bindings = task.robot.build(
         builder, visuals, cloth_contacts=any(o.kind == "deformable" for o in task.all_objects)
     )
-    builder.shape_collision_filter_pairs.extend(
-        (s, t)
+    fingers = tuple(
+        (binding, b)
         for binding in bindings.values()
         for b in binding.bodies
         if builder.body_label[b].rsplit("/", 1)[-1] in binding.fingers
+    )
+    builder.shape_collision_filter_pairs.extend(
+        (s, t)
+        for _, b in fingers
         for s in builder.body_shapes[b]
         for name, _, _, shapes in objects
         if not task.object(name).finger_collision
@@ -465,29 +504,7 @@ def build_model(task, device=None, visuals=False):
         raise RuntimeError("joint_target_q is expected to be indexed by joint coordinate")
     if task.solver not in RIGID_SOLVERS:
         raise ValueError(f"unknown physics solver: {task.solver}")
-    hand = tuple(b for b, label in enumerate(builder.body_label) if label.rsplit("/", 1)[-1] in HAND_LINKS)
-    force_shapes = [s for s, b in enumerate(builder.shape_body) if b in hand]
-    # Native MuJoCo configuration boundary: finite pads also resist twisting.
-    dimensions = builder.custom_attributes["mujoco:condim"]
-    dimensions.values = {
-        **(dimensions.values or {}),
-        **{s: HAND_CONDIM for s in force_shapes if builder.shape_body[s] in hand},
-    }
-    if task.rigid_groups and task.solver == "mujoco":
-        # Elongated grains can roll freely about the long axis of their capsule.
-        # Include the material's rolling and torsional friction in those contacts.
-        members = {name for _, group in task.rigid_groups for name in group}
-        for name, _, _, shapes in objects:
-            if name in members:
-                for shape in shapes:
-                    if builder.shape_type[shape] == newton.GeoType.CAPSULE:
-                        dimensions.values.setdefault(shape, 6)
-    builder.shape_gap[:] = [CONTACT_GAP] * builder.shape_count  # 2 mm pair detection gap.
-    builder.shape_material_ke[:] = [task.contact_stiffness] * builder.shape_count
-    builder.shape_material_kd[:] = [task.contact_damping] * builder.shape_count
-    for shape in force_shapes:
-        if builder.shape_body[shape] in hand:
-            builder.shape_material_mu_torsional[shape] = HAND_TORSION
+    _configure_contact_materials(builder, task, objects, fingers)
     if task.solver == "mujoco":
         if not builder.particle_count and not cloths and newton.JointType.ROD not in builder.joint_type:
             _use_solid_contacts(builder, objects)
@@ -3182,7 +3199,8 @@ class Physics:
         """Wheel display FK uses separate coordinates; wheel animation never enters physics."""
         if self.display_state is None:
             return self.state_0.body_q
-        q = self.state_0.joint_q.numpy()
+        # Warp's numpy() aliases CPU storage. Never edit the solver's joint coordinates for display.
+        q = self.state_0.joint_q.numpy().copy()
         if self._wheel_roll is not None:
             q[list(self.wheel_coords[1])] = self.wheel_angles.numpy()
         else:
